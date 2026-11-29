@@ -92,7 +92,8 @@ public extension SibionicsCGMManager {
             )
         )
         setState(updated)
-        if !samePairing { emitSensorStartEvent(for: updated) }
+        // Only a factory-new start is a new session; an already running sensor keeps its own start date.
+        if report.startedSensor { emitSensorStartEvent(for: updated) }
         linkUp()
     }
 
