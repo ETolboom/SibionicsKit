@@ -185,6 +185,9 @@ public final class SibionicsRustHost: @unchecked Sendable {
             complete(id, status == errSecSuccess ? .secret(bytes: bytes) : .failed)
         case let .keyAgree(id, _, _):
             complete(id, .failed)
+        case let .publicKey(id, _):
+            // The kit keeps slots and Keychain items, not a key pair.
+            complete(id, .failed)
         }
     }
 
@@ -299,6 +302,7 @@ public final class SibionicsRustHost: @unchecked Sendable {
         case let .unwrap(id, _): return "\(id) unwrap"
         case let .random(id, len): return "\(id) random \(len) B"
         case let .keyAgree(id, _, _): return "\(id) key agreement (unsupported)"
+        case let .publicKey(id, _): return "\(id) public key (unsupported)"
         }
     }
 

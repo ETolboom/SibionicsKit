@@ -1370,6 +1370,12 @@ public enum FfiAction: Equatable, Hashable {
     )
     case keyAgree(id: UInt32, key: String, peerPublic: Data
     )
+    /**
+     * The host's public half of a named key. GS3 never asks for one, but
+     * `Action` is exhaustive, so the variant has to cross the boundary.
+     */
+    case publicKey(id: UInt32, key: String
+    )
     case random(id: UInt32, len: UInt32
     )
 
@@ -1414,7 +1420,10 @@ public struct FfiConverterTypeFfiAction: FfiConverterRustBuffer {
         case 7: return .keyAgree(id: try FfiConverterUInt32.read(from: &buf), key: try FfiConverterString.read(from: &buf), peerPublic: try FfiConverterData.read(from: &buf)
         )
         
-        case 8: return .random(id: try FfiConverterUInt32.read(from: &buf), len: try FfiConverterUInt32.read(from: &buf)
+        case 8: return .publicKey(id: try FfiConverterUInt32.read(from: &buf), key: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 9: return .random(id: try FfiConverterUInt32.read(from: &buf), len: try FfiConverterUInt32.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -1470,8 +1479,14 @@ public struct FfiConverterTypeFfiAction: FfiConverterRustBuffer {
             FfiConverterData.write(peerPublic, into: &buf)
             
         
-        case let .random(id,len):
+        case let .publicKey(id,key):
             writeInt(&buf, Int32(8))
+            FfiConverterUInt32.write(id, into: &buf)
+            FfiConverterString.write(key, into: &buf)
+            
+        
+        case let .random(id,len):
+            writeInt(&buf, Int32(9))
             FfiConverterUInt32.write(id, into: &buf)
             FfiConverterUInt32.write(len, into: &buf)
             
