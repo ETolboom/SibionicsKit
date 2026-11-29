@@ -81,78 +81,76 @@ public struct SibionicsSensorRecord: Equatable, Sendable, RawRepresentable, Iden
     }
 }
 
-/// The active sensor plus a short history, persisted in `CGMManagerState`.
+/// The active sensor and the one sensor before it, persisted in `CGMManagerState`.
 public struct SibionicsSensorStore: Equatable, Sendable, RawRepresentable {
     public typealias RawValue = [String: Any]
 
-    public static let historyLimit = 5
-
     public private(set) var active: SibionicsSensorRecord?
-    public private(set) var history: [SibionicsSensorRecord] = []
+    /// The one sensor before the active one, for the Previous Sensor page. It
+    /// outlives the pairing that replaced it, so ending a sensor and pairing
+    /// the same one again still shows the ended session.
+    public private(set) var previous: SibionicsSensorRecord?
 
     public var activeMAC: String? { active?.deviceInfo.mac }
 
-    /// The most recent sensor that is not the active one, for the Previous
-    /// Sensor page.
-    public var previous: SibionicsSensorRecord? {
-        history.first { $0.id != active?.id }
-    }
-
     public init() {}
 
-    /// Makes `record` the active sensor. A different sensor that was active is
-    /// kept in the history as replaced; the same sensor paired again keeps its
-    /// first pairing date.
+    /// Makes `record` the active sensor. A different sensor that was active
+    /// becomes `previous`, marked replaced. When nothing was active, `previous`
+    /// is left untouched. Pairing the sensor that is already `previous` keeps
+    /// its first pairing date and leaves the new active record unended.
     public mutating func adopt(_ record: SibionicsSensorRecord, at now: Date = Date()) {
         var record = record
-        if let current = active, current.id != record.id {
-            markEnded(current.id, reason: .replaced, at: now)
+        let prior = active
+        if let current = prior, current.id != record.id {
+            var ended = current
+            ended.endedAt = now
+            ended.endReason = .replaced
+            previous = ended
         }
-        if let earlier = history.first(where: { $0.id == record.id }) {
+        if let earlier = prior, earlier.id == record.id {
+            record.pairedAt = earlier.pairedAt ?? record.pairedAt
+        } else if let earlier = previous, earlier.id == record.id {
             record.pairedAt = earlier.pairedAt ?? record.pairedAt
         }
         record.endedAt = nil
         record.endReason = nil
         active = record
-        history.removeAll { $0.deviceInfo.mac == record.deviceInfo.mac }
-        history.insert(record, at: 0)
-        if history.count > Self.historyLimit { history.removeLast(history.count - Self.historyLimit) }
     }
 
     public mutating func update(_ body: (inout SibionicsSensorRecord) -> Void) {
         guard var record = active else { return }
         body(&record)
         active = record
-        if let index = history.firstIndex(where: { $0.deviceInfo.mac == record.deviceInfo.mac }) {
-            history[index] = record
-        }
     }
 
-    /// Ends the active sensor. It stays in the history with when and why.
+    /// Ends the active sensor. It becomes `previous` with when and why.
     public mutating func discardActive(reason: SibionicsSensorRecord.EndReason = .ended, at now: Date = Date()) {
-        if let current = active { markEnded(current.id, reason: reason, at: now) }
+        guard var current = active else { return }
+        current.endedAt = now
+        current.endReason = reason
+        previous = current
         active = nil
-    }
-
-    private mutating func markEnded(_ id: String, reason: SibionicsSensorRecord.EndReason, at now: Date) {
-        guard let index = history.firstIndex(where: { $0.id == id }), history[index].endedAt == nil else { return }
-        history[index].endedAt = now
-        history[index].endReason = reason
     }
 
     public init?(rawValue: RawValue) {
         if let rawActive = rawValue["active"] as? [String: Any] {
             active = SibionicsSensorRecord(rawValue: rawActive)
         }
-        if let rawHistory = rawValue["history"] as? [[String: Any]] {
-            history = rawHistory.compactMap(SibionicsSensorRecord.init(rawValue:))
+        if let rawPrevious = rawValue["previous"] as? [String: Any] {
+            previous = SibionicsSensorRecord(rawValue: rawPrevious)
+        } else if let rawHistory = rawValue["history"] as? [[String: Any]] {
+            // Legacy state kept a history array instead of one `previous`
+            // record. Keep the entry the Previous Sensor page would have shown.
+            let records = rawHistory.compactMap(SibionicsSensorRecord.init(rawValue:))
+            previous = records.first { $0.id != active?.id } ?? records.first
         }
     }
 
     public var rawValue: RawValue {
         var raw: RawValue = [:]
         raw["active"] = active?.rawValue
-        if !history.isEmpty { raw["history"] = history.map(\.rawValue) }
+        raw["previous"] = previous?.rawValue
         return raw
     }
 }
