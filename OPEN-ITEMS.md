@@ -60,14 +60,25 @@ seen, so 3, 4, 5 and 7 are still unseen.
   credential and no raw auth frame. Reading the account id out of a log is still
   the user's own check.
 
-## Done: the new sensor (2026-11-29, after the end of wear)
+## Done: the end of wear, and a re-pair of the same sensor (2026-11-29)
 
-The whole "next sensor" list is done: End Sensor, the new applicator paired
-through Trio's onboarding with the existing account id, and the previous sensor
-kept in its page. The force-quit / reconnect test was done earlier and works.
+What that session actually did, corrected: **no factory-new sensor was started.**
+The expired sensor was ended in settings, then the *same* sensor was scanned and
+re-paired. So this closes the end-of-wear observation and the kit behaviour, not
+`#1`:
 
-Three kit defects came out of that session and are fixed in `SibionicsKit`
-(`main`, 2026-11-29):
+* **End Sensor works**, the sensor moves to **Previous Sensor** with its dates
+  and **Session ended**, and the row survives what comes next.
+* **The sensor does not switch off at the end of its wear.** Re-pairing it
+  succeeded: it still advertises and authenticates, reports `dstate 6`, and
+  produces no new readings. That is a fact about the device, not just our code.
+* **No activation was sent** on that re-pair — the engine read the clock, saw it
+  was past wear and refused to start it. So `#1` (a *factory-new* sensor started
+  by this engine) is still open, and `#2` (what the sensor answers to a second
+  activation) is still unobserved.
+
+Three kit defects came out of the session and are fixed in `SibionicsKit`
+(`main`, pushed 2026-11-29):
 
 * **No way to pair again.** After End Sensor the settings screen said "Pair a
   sensor to start reading" but had no action for it: the onboarding is the
@@ -82,18 +93,22 @@ Three kit defects came out of that session and are fixed in `SibionicsKit`
   that hid the active sensor and dropped same-MAC entries on adopt. The store
   now keeps one `previous` record, replaced only when a different sensor is
   adopted, so ending and re-pairing the same sensor keeps the ended session
-  visible — and A -> B -> A keeps A's first pairing date.
+  visible — and A → B → A keeps A's first pairing date.
 
-## The one open bench item
+## The two open bench items
 
 **`#18`, the deactivate command (`E0`).** Send it to a sensor that is being
 replaced and record the reply; it is irreversible, so the only safe subject is
-one already past its wear. There is a tool for it: `work/sibprobe` in the
+one already past its wear — which is exactly the sensor still in hand. There is a tool for it: `work/sibprobe` in the
 private research repository connects, authenticates and sends whitelisted
 commands, and it deliberately refuses `E0` today — adding it for one run on an
 expired sensor is the whole task. What to record: the reply bytes (the app's
 parser accepts `E0` or `E1`), whether the sensor stops advertising, and what
 `F0 0F`/`dstate` says afterwards.
+
+**`#1`, a factory-new sensor started by this engine.** Only worth doing if
+another GS3 is going to be worn; the next device may well be a GS1, in which case
+`#1` waits and the GS1 list (`G1`–`G8` below) becomes the work.
 
 Everything else is either settled or needs a *failing* sensor, which no test can
 schedule: `#10`, `#11`, `#19`'s remaining codes, `#8`/`#9` (a sensor sold under
@@ -102,8 +117,8 @@ another app, a server-issued odd id), `#14`/`#15`/`#16`/`#17` (bookkeeping), and
 
 ## GS3: what blocks a dosing release
 
-1. The open bench item `#18` (the deactivate reply), if it is worth having
-   before a release; `#19`'s remaining codes need a failing sensor.
+1. `#18` (the deactivate reply) on the expired sensor, and `#1` if another GS3
+   is worn; `#19`'s remaining codes need a failing sensor.
 2. A few days of open loop on the new sensor, comparing Trio's recommendations
    with the official app and judgement, before closing the loop.
 3. **Remove the extra diagnostic logging** once these tests are done: the
