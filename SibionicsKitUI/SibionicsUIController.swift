@@ -88,7 +88,8 @@ final class SibionicsUIController: UINavigationController, CGMManagerOnboarding,
             model: model,
             debugEnabled: debugEnabled,
             onShowAccountID: { [weak self] in self?.showAccountID(for: model) },
-            onShowPreviousSensor: { [weak self] in self?.showPreviousSensor(for: model) }
+            onShowPreviousSensor: { [weak self] in self?.showPreviousSensor(for: model) },
+            onPairSensor: { [weak self] in self?.showPairing(for: model) }
         )
         setViewControllers(
             [hostingController(settings, title: String(localized: "Sibionics GS3"), largeTitle: true)],
@@ -116,6 +117,25 @@ final class SibionicsUIController: UINavigationController, CGMManagerOnboarding,
             hostingController(
                 SibionicsPreviousSensorView(record: record),
                 title: String(localized: "Previous Sensor"),
+                largeTitle: false
+            ),
+            animated: true
+        )
+    }
+
+    /// Reuses the onboarding UI to pair a sensor on an already-onboarded
+    /// manager, so it must not go through the onboarding delegate a second
+    /// time: that would re-register the CGM. The pairing updates the manager,
+    /// which the settings screen behind this one observes.
+    private func showPairing(for model: SibionicsCGMState) {
+        pushViewController(
+            hostingController(
+                SibionicsOnboardingView(
+                    model: model,
+                    onFinish: { [weak self] in self?.popViewController(animated: true) },
+                    onCancel: { [weak self] in self?.popViewController(animated: true) }
+                ),
+                title: String(localized: "Add Sibionics sensor"),
                 largeTitle: false
             ),
             animated: true

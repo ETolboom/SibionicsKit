@@ -18,6 +18,7 @@ struct SibionicsSettingsView: View {
     /// Pushing is done by `SibionicsUIController`, which owns the navigation bar.
     var onShowAccountID: (() -> Void)?
     var onShowPreviousSensor: (() -> Void)?
+    var onPairSensor: (() -> Void)?
 
     @State private var pendingAction: ManagementAction?
     @State private var shareURLs: [URL] = []
@@ -330,6 +331,12 @@ struct SibionicsSettingsView: View {
     /// sensor. Ending is destructive-looking but not destructive to the app.
     @ViewBuilder private var managementSection: some View {
         Section {
+            // The onboarding flow is the pairing UI, and it is otherwise only
+            // reachable when no manager exists yet.
+            if model.mac == nil {
+                Button("Pair Sensor") { onPairSensor?() }
+            }
+
             Button(role: .destructive) {
                 pendingAction = .endSensor
             } label: {
