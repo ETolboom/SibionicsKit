@@ -95,30 +95,37 @@ Three kit defects came out of the session and are fixed in `SibionicsKit`
   adopted, so ending and re-pairing the same sensor keeps the ended session
   visible — and A → B → A keeps A's first pairing date.
 
-## The two open bench items
+## The bench items, and what the 2026-11-29 probe settled
 
-**`#18`, the deactivate command (`E0`).** Send it to a sensor that is being
-replaced and record the reply; it is irreversible, so the only safe subject is
-one already past its wear — which is exactly the sensor still in hand. There is a tool for it: `work/sibprobe` in the
-private research repository connects, authenticates and sends whitelisted
-commands, and it deliberately refuses `E0` today — adding it for one run on an
-expired sensor is the whole task. What to record: the reply bytes (the app's
-parser accepts `E0` or `E1`), whether the sensor stops advertising, and what
-`F0 0F`/`dstate` says afterwards.
+**`#18`, the deactivate command (`E0`) — sent, and it was refused.** With the
+probe now able to send it (`SIB_DEACTIVATE=1`), `03 e0 00 1d` went to the
+expired sensor and it answered `e0` with payload `00 04` — a result of 0, which
+in this ack form reads as a refusal (auth answers `01 00`). Nothing changed:
+`F0 0F` still said `0f 06`, the sensor kept advertising for 30 s after the probe
+disconnected, and it re-authenticated on the next connect. So the remaining
+question needs either `E1`, or `E0` on a sensor being replaced **before** end of
+wear — and the reassuring part is that the driver never sends it.
 
-**`#1`, a factory-new sensor started by this engine.** Only worth doing if
-another GS3 is going to be worn; the next device may well be a GS1, in which case
-`#1` waits and the GS1 list (`G1`–`G8` below) becomes the work.
+**Tearing a sensor off the body is not worth trying.** The probe showed the
+sensor **stops sampling at end of wear**: a history request from index 20161
+came back as a terminator with no records, while it still advertised,
+authenticated and answered `F0` queries. A pulled electrode could only show up
+in new records, and there are none — the failure would have nowhere to appear.
 
-Everything else is either settled or needs a *failing* sensor, which no test can
-schedule: `#10`, `#11`, `#19`'s remaining codes, `#8`/`#9` (a sensor sold under
-another app, a server-issued odd id), `#14`/`#15`/`#16`/`#17` (bookkeeping), and
-`#2`/`#5`/`#7` (only matter if a firmware misbehaves).
+**`#1`, a factory-new sensor started by this engine.** Still open, and only worth
+doing if another GS3 is worn. If the next device is a GS1, `#1` waits and the GS1
+list (`G1`–`G8` below) becomes the work.
+
+Everything else is either settled or needs a *failing* sensor while it is still
+inside its wear, which no test can schedule: `#10`, `#11`, `#19`'s remaining
+codes, `#8`/`#9` (a sensor sold under another app, a server-issued odd id),
+`#14`–`#17` (bookkeeping), and `#2`/`#5`/`#7` (only matter if a firmware
+misbehaves).
 
 ## GS3: what blocks a dosing release
 
-1. `#18` (the deactivate reply) on the expired sensor, and `#1` if another GS3
-   is worn; `#19`'s remaining codes need a failing sensor.
+1. `#1` if another GS3 is worn; `#19`'s remaining codes need a sensor that fails
+   *during* its wear. `#18` has an answer, just not the last one.
 2. A few days of open loop on the new sensor, comparing Trio's recommendations
    with the official app and judgement, before closing the loop.
 3. **Remove the extra diagnostic logging** once these tests are done: the
