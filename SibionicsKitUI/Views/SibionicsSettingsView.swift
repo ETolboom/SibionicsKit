@@ -327,22 +327,24 @@ struct SibionicsSettingsView: View {
         }
     }
 
-    /// Laid out like DexKit's Manage section: share the logs, then end the
-    /// sensor. Ending is destructive-looking but not destructive to the app.
+    /// Laid out like DexKit's Manage section: share the logs, then the one
+    /// sensor action that applies — pair one when nothing is paired, end it
+    /// when something is. Ending is destructive-looking but not destructive to
+    /// the app.
     @ViewBuilder private var managementSection: some View {
         Section {
             // The onboarding flow is the pairing UI, and it is otherwise only
-            // reachable when no manager exists yet.
+            // reachable when no manager exists yet. Only one of the two rows is
+            // ever present, so there is never a dead action to tap.
             if model.mac == nil {
                 Button("Pair Sensor") { onPairSensor?() }
+            } else {
+                Button(role: .destructive) {
+                    pendingAction = .endSensor
+                } label: {
+                    Text("End Sensor").foregroundColor(guidanceColors.critical)
+                }
             }
-
-            Button(role: .destructive) {
-                pendingAction = .endSensor
-            } label: {
-                Text("End Sensor").foregroundColor(guidanceColors.critical)
-            }
-            .disabled(model.mac == nil)
 
             Button("Share Sibionics logs") {
                 shareURLs = model.logFiles()
