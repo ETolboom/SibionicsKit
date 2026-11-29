@@ -102,6 +102,7 @@ public struct SibionicsSensorStore: Equatable, Sendable, RawRepresentable {
     public mutating func adopt(_ record: SibionicsSensorRecord, at now: Date = Date()) {
         var record = record
         let prior = active
+        let earlierPrevious = previous
         if let current = prior, current.id != record.id {
             var ended = current
             ended.endedAt = now
@@ -110,7 +111,7 @@ public struct SibionicsSensorStore: Equatable, Sendable, RawRepresentable {
         }
         if let earlier = prior, earlier.id == record.id {
             record.pairedAt = earlier.pairedAt ?? record.pairedAt
-        } else if let earlier = previous, earlier.id == record.id {
+        } else if let earlier = earlierPrevious, earlier.id == record.id {
             record.pairedAt = earlier.pairedAt ?? record.pairedAt
         }
         record.endedAt = nil

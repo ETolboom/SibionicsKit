@@ -90,6 +90,22 @@ final class SibionicsSensorStoreTests: XCTestCase {
         XCTAssertEqual(store.previous?.endedAt, t1)
     }
 
+    /// A -> B -> A: the sensor paired again after another one keeps its own
+    /// first pairing date, not the one stored for the sensor it replaced.
+    func testPairingAgainAfterAnotherSensorKeepsTheFirstPairingDate() {
+        var store = SibionicsSensorStore()
+        store.adopt(record("A", pairedAt: t0), at: t0)
+        let t1 = t0.addingTimeInterval(60)
+        store.adopt(record("B", pairedAt: t1), at: t1)
+        let t2 = t0.addingTimeInterval(120)
+        store.adopt(record("A", pairedAt: t2), at: t2)
+
+        XCTAssertEqual(store.active?.id, "A")
+        XCTAssertEqual(store.active?.pairedAt, t0)
+        XCTAssertEqual(store.previous?.id, "B")
+        XCTAssertEqual(store.previous?.endReason, .replaced)
+    }
+
     /// An upgraded install still shows the row its legacy `history` array had.
     func testLegacyHistoryDecodesIntoPrevious() {
         let active = record("B", pairedAt: t0)
