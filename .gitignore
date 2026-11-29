@@ -10,3 +10,6 @@ Package.resolved
 
 # Built by Scripts/build-rust.sh
 Rust/CgmSibionicsFFI.xcframework/
+
+# dungeon plans, briefs and reports (the plans carry research detail)
+.dungeon/
