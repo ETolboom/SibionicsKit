@@ -48,9 +48,21 @@ final class SibionicsRustBindingsTests: XCTestCase {
     // MARK: - Driver description
 
     func testVariantsFollowTheRegistrationKey() {
-        XCTAssertEqual(variants().map(\.id), ["gs3", "gs3-ru", "gs3-sensing"])
+        XCTAssertEqual(variants().map(\.id), ["gs3", "gs3-ru", "gs3-sensing", "eco2"])
         XCTAssertEqual(advertisedService().count, 16)
         XCTAssertFalse(driverVersion().isEmpty)
+    }
+
+    /// The second generation loads its session first, like a GS3; only its
+    /// variant differs (mirrors `cgm-sibionics/ffi/src/lib.rs`).
+    func testAnEco2EngineConstructsAndAsksForItsSession() throws {
+        let engine = try SibionicsEngine(variant: "eco2", utcOffsetSecs: 0)
+        guard case let .load(id, .session)? = engine.pollAction() else {
+            return XCTFail("the engine loads its session first")
+        }
+        try engine.handleCompletion(id: id, completion: .loaded(bytes: nil))
+        XCTAssertEqual(engine.state(), .unpaired)
+        XCTAssertTrue(driverVersion().contains("eco2"))
     }
 
     func testAddressesAreStablePerPeripheral() {

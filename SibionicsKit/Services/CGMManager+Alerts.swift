@@ -8,7 +8,9 @@ public extension SibionicsAlert {
     var interruptionLevel: Alert.InterruptionLevel {
         switch self {
         case .sensorExpired,
-             .signalLoss: return .timeSensitive
+             .signalLoss,
+             .transmitterBatteryLow,
+             .transmitterBatteryReplace: return .timeSensitive
         case .sensorFailed: return .critical
         }
     }
@@ -50,6 +52,7 @@ extension SibionicsCGMManager {
             reportedFault: state.sensorFault,
             expired: expired,
             launchedAt: launchedAt,
+            transmitterBatteryPercent: state.generation == .eco2 ? transmitterBatteryPercent : nil,
             now: now
         )
         guard due != raisedAlerts else { return }
@@ -84,6 +87,7 @@ extension SibionicsCGMManager {
                     // The same tick moves the engine's clock (warm-up, wear,
                     // signal loss).
                     self.engine?.tick()
+                    self.refreshTransmitterBattery()
                     self.evaluateAlerts()
                 }
             }

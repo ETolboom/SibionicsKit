@@ -726,7 +726,9 @@ open class SibionicsEngine: SibionicsEngineProtocol, @unchecked Sendable {
         return try! rustCall { uniffi_cgm_sibionics_ffi_fn_clone_sibionicsengine(self.handle, $0) }
     }
     /**
-     * `variant` is one of `variants()`' ids.
+     * `variant` is one of `variants()`' ids. The id chooses the driver as well
+     * as the variant: a GS3 id builds the GS3 engine, `eco2` the GS1-ECO2 one.
+     * The handle is the same type either way.
      */
 public convenience init(variant: String, utcOffsetSecs: Int32)throws  {
     let handle =
@@ -3347,7 +3349,12 @@ fileprivate struct FfiConverterSequenceTypeFfiVariant: FfiConverterRustBuffer {
     }
 }
 /**
- * The service a GS3 advertises (scan filter), 16 bytes.
+ * The scan filter, 16 bytes: `FF30`, the service **both** generations advertise.
+ *
+ * It is deliberately one value, not one per driver: GS3 and GS1-ECO2 share the
+ * service UUID and are told apart by the advertised name and by the identity
+ * read after connecting, so a scan for this service finds either and the
+ * variant decides which driver handles it.
  */
 public func advertisedService() -> Data  {
     return try!  FfiConverterData.lift(try! rustCall() {
@@ -3356,6 +3363,12 @@ public func advertisedService() -> Data  {
     )
 })
 }
+/**
+ * Every driver compiled into these bindings, `id version`, in resolution order.
+ *
+ * One line, because a bug report needs to say which drivers the build actually
+ * contains — the GS3 and eco2 crates version independently.
+ */
 public func driverVersion() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
         uniffiCallStatus in
@@ -3365,6 +3378,10 @@ public func driverVersion() -> String  {
 }
 /**
  * Whether `account` is a usable account id (for an editor). S10: never log it.
+ *
+ * **GS3 only.** The eco2 generation needs no account (the MAC comes from the
+ * device and the auth key is configuration), so this check says nothing about
+ * an Eco2 device.
  */
 public func isValidAccount(account: String) -> Bool  {
     return try!  FfiConverterBool.lift(try! rustCall() {
@@ -3376,6 +3393,9 @@ public func isValidAccount(account: String) -> Bool  {
 }
 /**
  * Parses the text of an applicator's NFC tag.
+ *
+ * **GS3 only.** The eco2 generation has no applicator tag and no NFC surface;
+ * do not hand it an Eco2 device's text.
  */
 public func parseNfc(text: String) -> FfiNfcRecord?  {
     return try!  FfiConverterOptionTypeFfiNfcRecord.lift(try! rustCall() {
@@ -3385,6 +3405,10 @@ public func parseNfc(text: String) -> FfiNfcRecord?  {
     )
 })
 }
+/**
+ * Every variant of every driver compiled in, GS3 first, then the eco2
+ * generation. The id is what [`SibionicsEngine::new`] takes.
+ */
 public func variants() -> [FfiVariant]  {
     return try!  FfiConverterSequenceTypeFfiVariant.lift(try! rustCall() {
         uniffiCallStatus in
@@ -3408,19 +3432,19 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_cgm_sibionics_ffi_checksum_func_advertised_service() != 42155) {
+    if (uniffi_cgm_sibionics_ffi_checksum_func_advertised_service() != 39485) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_cgm_sibionics_ffi_checksum_func_driver_version() != 41671) {
+    if (uniffi_cgm_sibionics_ffi_checksum_func_driver_version() != 15778) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_cgm_sibionics_ffi_checksum_func_is_valid_account() != 16866) {
+    if (uniffi_cgm_sibionics_ffi_checksum_func_is_valid_account() != 28292) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_cgm_sibionics_ffi_checksum_func_parse_nfc() != 7394) {
+    if (uniffi_cgm_sibionics_ffi_checksum_func_parse_nfc() != 53740) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_cgm_sibionics_ffi_checksum_func_variants() != 25814) {
+    if (uniffi_cgm_sibionics_ffi_checksum_func_variants() != 52192) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_cgm_sibionics_ffi_checksum_method_sibionicsengine_handle_completion() != 64722) {
@@ -3456,7 +3480,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_cgm_sibionics_ffi_checksum_method_sibionicsengine_submit() != 46593) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_cgm_sibionics_ffi_checksum_constructor_sibionicsengine_new() != 20869) {
+    if (uniffi_cgm_sibionics_ffi_checksum_constructor_sibionicsengine_new() != 43215) {
         return InitializationResult.apiChecksumMismatch
     }
 

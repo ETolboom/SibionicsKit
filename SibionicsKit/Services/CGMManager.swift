@@ -4,7 +4,7 @@ import HealthKit
 
 public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
     public static let pluginIdentifier = "SibionicsCGMManager"
-    public static let localizedTitle = "Sibionics GS3"
+    public static let localizedTitle = "Sibionics"
     public static let healthKitStorageDelay: TimeInterval = 0
 
     public var localizedTitle: String { Self.localizedTitle }
@@ -27,6 +27,16 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
     var engine: SibionicsRustHost?
     var pendingCommands: [UInt32: CheckedContinuation<FfiOutcome, Error>] = [:]
     var engineDeviceInfo: FfiDeviceInfo?
+    /// When the sensor was started, as far as the engine has said so. A GS1-ECO2
+    /// reports it only through its sensor state (warm-up end, expiry), never in
+    /// its device info.
+    var engineActivation: Date?
+    /// A new sensor on the same GS1-ECO2 transmitter is being taken over.
+    var startingNewSession = false
+
+    /// The GS1 Eco transmitter's battery, percent, and when it was last read.
+    public internal(set) var transmitterBatteryPercent: Int? { didSet { notifyStateObservers() } }
+    var batteryReadAt: Date?
     var engineConnected = false { didSet { notifyStateObservers() } }
 
     /// A link to the sensor is up. Read by the UI for the status row.
@@ -155,9 +165,9 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
 
     public var device: HKDevice? {
         HKDevice(
-            name: "Sibionics GS3",
+            name: state.generation.title,
             manufacturer: "Sibionics",
-            model: "GS3",
+            model: state.generation == .eco2 ? "GS1 Eco" : "GS3",
             hardwareVersion: nil,
             firmwareVersion: state.sensors.active?.deviceInfo.softwareRevision,
             softwareVersion: nil,
@@ -252,6 +262,8 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
             _ = try? engine.submit(.unpair)
         }
         stopAlertTicker()
+        transmitterBatteryPercent = nil
+        batteryReadAt = nil
         recentSamples = []
         pendingBackfillFrom = nil
         pendingBackfillSamples = []

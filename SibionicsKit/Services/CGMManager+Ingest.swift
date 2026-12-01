@@ -45,6 +45,7 @@ extension SibionicsCGMManager {
 
     @MainActor func ingest(_ reading: FfiReading) {
         let sequence = UInt16(clamping: reading.sequence)
+        let watermarkBefore = state.lastIngestedSequence
         // Every index counts toward the watermark, including the four in five
         // that carry no value (`0xFF01`), so they are not asked for again.
         noteRecordSeen(sequence, isHistorical: reading.historical)
@@ -53,6 +54,14 @@ extension SibionicsCGMManager {
             return
         }
         guard let mgdl = reading.mgdl else { return }
+
+        // A GS1-ECO2 replays its backlog on every reconnect. The watermark
+        // already counted these live records; one at or below it is a resend,
+        // and the sync identifier would drop it downstream anyway.
+        if state.generation == .eco2, !reading.historical, sequence <= (watermarkBefore ?? 0) {
+            logGlucose(reading, date: Date(timeIntervalSince1970: TimeInterval(reading.timeMs) / 1000), decision: "dropped: below the watermark")
+            return
+        }
 
         let date = Date(timeIntervalSince1970: TimeInterval(reading.timeMs) / 1000)
         let trend = Self.trend(reading.trend)
@@ -201,7 +210,8 @@ extension SibionicsCGMManager {
     /// One greppable line per reading with a value, whatever happens to it:
     /// `glucose time=… seq=… mmol=… mgdl=… trend=… rate=… q=… src=… -> decision`.
     @MainActor func logGlucose(_ reading: FfiReading, date: Date, decision: String) {
-        let mmol = Self.mmolTenths(raw: reading.raw).map { "\($0 / 10).\($0 % 10)" } ?? "?"
+        // The raw layout is a GS3 record's; a GS1-ECO2's value is the wire byte.
+        let mmol = (state.generation == .gs3 ? Self.mmolTenths(raw: reading.raw) : nil).map { "\($0 / 10).\($0 % 10)" } ?? "?"
         let mgdl = reading.mgdl.map(String.init) ?? "none"
         let trend = reading.trend.map { "\($0)" } ?? "none"
         let rate = reading.rateDeciMgdlPerMin.map { String(format: "%+.1f", Double($0) / 10) } ?? "none"

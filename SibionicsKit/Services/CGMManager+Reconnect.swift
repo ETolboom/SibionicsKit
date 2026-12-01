@@ -15,6 +15,7 @@ extension SibionicsCGMManager {
         engineConnected = true
         connectedAt = Date()
         updateStatusDetail(nil)
+        refreshTransmitterBattery(force: true)
     }
 
     /// `Status` reconnects with the engine's stored session. An engine with no

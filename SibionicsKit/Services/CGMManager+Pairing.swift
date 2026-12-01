@@ -22,7 +22,10 @@ public extension SibionicsCGMManager {
 
     func discoverSensors() async throws -> [SibionicsBLECentral.DiscoveredSensor] {
         do {
+            let generation = state.generation
+        engineActivation = nil
             return try await SibionicsBLECentral.shared.discoverSensors()
+                .filter { generation.matches(advertisedName: $0.name) }
         } catch {
             throw PairingError.driver(error.localizedDescription)
         }
@@ -50,9 +53,11 @@ public extension SibionicsCGMManager {
         let host = try engineHost()
         let address = host.register(peripheralID)
         onStage(.connecting)
+        let generation = state.generation
         let outcome = try await run(.pair(
             address: address,
-            credential: accountID.map { Data($0.utf8) },
+            // A GS1-ECO2 has no account: it takes the vendor's auth key.
+            credential: generation == .eco2 ? SibionicsSensorGeneration.eco2AuthKey : accountID.map { Data($0.utf8) },
             expectedSerial: expectedSerial,
             knownActivationMs: knownActivation.map { UInt64($0.timeIntervalSince1970 * 1000) }
         ))
@@ -62,11 +67,14 @@ public extension SibionicsCGMManager {
         }
         onStage(.startingSession)
         setAccountRefused(false)
-        if let credential = String(data: report.credential, encoding: .utf8), credential != accountID {
+        if generation.usesAccountID,
+           let credential = String(data: report.credential, encoding: .utf8), credential != accountID
+        {
             SibionicsKeychain.saveAccountID(credential)
             accountID = credential
         }
         let activatedAt = report.activationMs.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
+            ?? (generation == .eco2 ? engineActivation : nil)
         let info = engineDeviceInfo
         let firmware = info?.firmware ?? ""
         var updated = state

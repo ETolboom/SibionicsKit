@@ -11,13 +11,15 @@ struct SibionicsSensorIdentityRows: View {
     let sensorID: String?
     let serial: String?
     let firmware: String?
+    /// The label of the MAC row: a GS1 Eco shows its transmitter's.
+    var idTitle: LocalizedStringKey = "Sensor ID"
 
     @State private var copiedValue: String?
 
     var body: some View {
         SibionicsSectionItem(title: Text("Model"), value: model)
         if let sensorID {
-            copyableRow(title: Text("Sensor ID"), value: sensorID)
+            copyableRow(title: Text(idTitle), value: sensorID)
         }
         if let serial {
             copyableRow(title: Text("Serial"), value: serial)

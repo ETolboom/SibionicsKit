@@ -14,10 +14,15 @@ extension SibionicsCGMManager {
         }
     }
 
+    /// The engine variant for the manager's generation.
+    var engineVariant: String {
+        state.generation.engineVariant ?? Self.variant(for: state.activeRegistrationKey)
+    }
+
     @MainActor func engineHost() throws -> SibionicsRustHost {
         if let engine { return engine }
         let host = try SibionicsRustHost(
-            variant: Self.variant(for: state.activeRegistrationKey),
+            variant: engineVariant,
             onEvent: { [weak self] event in
                 Task { @MainActor in self?.handle(event) }
             },
@@ -51,7 +56,7 @@ extension SibionicsCGMManager {
         case .status: return "status"
         case let .pair(_, credential, serial, known):
             let start = known.map { "\(Date(timeIntervalSince1970: TimeInterval($0) / 1000))" } ?? "unknown"
-            return "pair (account id \(credential == nil ? "new" : "given"), serial check \(serial == nil ? "no" : "yes"), "
+            return "pair (credential \(credential == nil ? "new" : "given"), serial check \(serial == nil ? "no" : "yes"), "
                 + "start \(start))"
         case .unpair: return "unpair"
         case let .readReadings(after): return "read readings after \(after)"
@@ -118,6 +123,7 @@ extension SibionicsCGMManager {
             backfill(after: UInt16(clamping: after))
         case let .sensorStateChanged(sensorState):
             logger.debug("sensor state: \(Self.describe(sensorState))")
+            noteActivation(from: sensorState)
             switch sensorState {
             case let .failed(code):
                 // Codes from 0x100 are the sensor's own verdict (cgm-sibionics
@@ -158,6 +164,72 @@ extension SibionicsCGMManager {
             logger.debug("engine state: \(engineState)")
         case .started:
             break
+        }
+    }
+
+    /// A GS1-ECO2 has no activation time in its device info; the end of its
+    /// warm-up and its expiry, each a fixed span from activation, give it.
+    @MainActor func noteActivation(from sensorState: FfiSensorState) {
+        guard state.generation == .eco2 else { return }
+        func date(_ ms: UInt64) -> Date { Date(timeIntervalSince1970: TimeInterval(ms) / 1000) }
+        let activation: Date
+        switch sensorState {
+        case let .warmingUp(until): activation = date(until).addingTimeInterval(-state.warmup)
+        case let .active(expires): activation = date(expires).addingTimeInterval(-state.activeDuration)
+        default: return
+        }
+        engineActivation = activation
+        // A new sensor on the same transmitter: same address, same key, an
+        // activation time that jumps, and an ordinal that restarts at 1
+        // (`GS1-ECO2-protocol.md` §9, the pack swap). The old watermark would
+        // otherwise hide every reading until the new ordinals overtook it.
+        if let existing = state.activatedAt,
+           abs(existing.timeIntervalSince(activation)) > Self.newSessionThreshold
+        {
+            startNewEco2Session(at: activation)
+            return
+        }
+        persistActivation(activation)
+    }
+
+    /// The start times of two sessions differ by more than a sensor's clock
+    /// could drift.
+    static let newSessionThreshold: TimeInterval = 10 * 60
+
+    @MainActor func startNewEco2Session(at activation: Date) {
+        guard !startingNewSession, !isDeleted,
+              let peripheralID = state.peripheralID, let mac = state.mac else { return }
+        startingNewSession = true
+        logger.info("a new sensor session started at \(activation); taking it over")
+        let ended = PersistedCgmEvent(date: Date(), type: .sensorEnd, deviceIdentifier: mac)
+        delegateQueue?.async { [weak self] in
+            guard let self else { return }
+            self.cgmManagerDelegate?.cgmManager(self, hasNew: [ended])
+        }
+        cancelReconnect()
+        credentialPairings += 1 // keeps the reconnect loop out while this runs
+        Task { @MainActor in
+            defer {
+                self.credentialPairings -= 1
+                self.startingNewSession = false
+            }
+            // Forgets the old ordinal watermark in the engine, then the app's.
+            _ = try? await self.run(.unpair)
+            var cleared = self.state
+            cleared.sensors.discardActive(reason: .replaced)
+            cleared.resetSensorSession()
+            self.setState(cleared)
+            self.pendingBackfillFrom = nil
+            self.pendingBackfillSamples = []
+            do {
+                try await self.pair(peripheralID: peripheralID, expectedSerial: nil, knownActivation: nil, onStage: { _ in })
+                self.emitSensorStartEvent(for: self.state)
+                self.backfill(after: 0)
+            } catch {
+                self.logger.error("taking over the new session failed: \(error)")
+                self.updateStatusDetail(String(describing: error))
+                self.scheduleReconnect()
+            }
         }
     }
 }

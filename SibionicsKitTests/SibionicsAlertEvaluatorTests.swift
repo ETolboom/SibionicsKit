@@ -11,7 +11,8 @@ final class SibionicsAlertEvaluatorTests: XCTestCase {
         lastReadingAge: TimeInterval? = 60,
         fault: SibionicsSensorFault.Kind? = nil,
         expired: Bool = false,
-        sinceLaunch: TimeInterval? = nil
+        sinceLaunch: TimeInterval? = nil,
+        battery: Int? = nil
     ) -> Set<SibionicsAlert> {
         SibionicsAlertEvaluator.dueAlerts(
             sensorPaired: paired,
@@ -19,8 +20,33 @@ final class SibionicsAlertEvaluatorTests: XCTestCase {
             reportedFault: fault,
             expired: expired,
             launchedAt: sinceLaunch.map { now.addingTimeInterval(-$0) },
+            transmitterBatteryPercent: battery,
             now: now
         )
+    }
+
+    func testALowTransmitterBatteryRaisesItsOwnAlert() {
+        XCTAssertEqual(due(battery: 71), [])
+        XCTAssertEqual(due(battery: SibionicsAlertEvaluator.batteryLowAt + 1), [])
+        XCTAssertEqual(due(battery: SibionicsAlertEvaluator.batteryLowAt), [.transmitterBatteryLow])
+        XCTAssertEqual(due(battery: SibionicsAlertEvaluator.batteryReplaceAt + 1), [.transmitterBatteryLow])
+        XCTAssertEqual(due(battery: SibionicsAlertEvaluator.batteryReplaceAt), [.transmitterBatteryReplace])
+        XCTAssertEqual(due(battery: 5), [.transmitterBatteryReplace])
+        XCTAssertEqual(due(paired: false, battery: 5), [], "no sensor, no alerts")
+    }
+
+    func testTheBatteryReadsHighLowOrReplaceSoon() {
+        XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 71), .high)
+        XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 26), .high)
+        XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 25), .low)
+        XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 11), .low)
+        XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 10), .replaceSoon)
+        XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 0), .replaceSoon)
+    }
+
+    /// A flat battery is often why the readings stopped: both are said.
+    func testALowBatteryDoesNotHideSignalLoss() {
+        XCTAssertEqual(due(lastReadingAge: 30 * 60, battery: 5), [.signalLoss, .transmitterBatteryReplace])
     }
 
     /// After a long quit the last reading is hours old; signal loss waits for

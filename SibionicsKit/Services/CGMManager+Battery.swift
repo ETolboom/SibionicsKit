@@ -1,0 +1,25 @@
+import Foundation
+
+/// The GS1 Eco transmitter reports its battery through the standard Battery
+/// service (`180F`/`2A19`), which the Rust engine does not read. The manager
+/// reads it beside the engine: on every connect, then every quarter hour.
+extension SibionicsCGMManager {
+    static let batteryReadInterval: TimeInterval = 15 * 60
+
+    @MainActor func refreshTransmitterBattery(force: Bool = false) {
+        guard state.generation == .eco2, hasLiveLink, let engine else { return }
+        if !force, let last = batteryReadAt, Date().timeIntervalSince(last) < Self.batteryReadInterval { return }
+        batteryReadAt = Date()
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            guard let percent = await engine.readBatteryLevel() else {
+                self.logger.debug("transmitter battery: not read")
+                self.batteryReadAt = nil // try again on the next tick
+                return
+            }
+            self.logger.debug("transmitter battery: \(percent)%")
+            self.transmitterBatteryPercent = percent
+            self.evaluateAlerts()
+        }
+    }
+}

@@ -35,6 +35,10 @@ public struct CGMManagerState: RawRepresentable, Equatable {
     /// different Sibionics app build may expect a different one.
     public var registrationKey: Data = SibionicsRegistrationKey.default
 
+    /// Which product line the manager is set up for. Chosen at the start of
+    /// onboarding and kept for the life of the pairing.
+    public var generation: SibionicsSensorGeneration = .gs3
+
     public var mac: String? { sensors.active?.deviceInfo.mac }
     public var peripheralID: UUID? { sensors.active?.peripheralID }
     public var activatedAt: Date? { sensors.active?.activatedAt }
@@ -77,6 +81,7 @@ public struct CGMManagerState: RawRepresentable, Equatable {
         if let key = rawValue["registrationKey"] as? Data, key.count == 16 {
             registrationKey = key
         }
+        generation = (rawValue["generation"] as? String).flatMap(SibionicsSensorGeneration.init(rawValue:)) ?? .gs3
     }
 
     public var rawValue: RawValue {
@@ -84,7 +89,8 @@ public struct CGMManagerState: RawRepresentable, Equatable {
             "sensors": sensors.rawValue,
             "warmup": warmup,
             "activeDuration": activeDuration,
-            "registrationKey": registrationKey
+            "registrationKey": registrationKey,
+            "generation": generation.rawValue
         ]
         // The raw account id is deliberately *not* written here; the Keychain
         // copy is authoritative and `rawState` is world-readable to the host.

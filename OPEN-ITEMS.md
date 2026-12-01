@@ -23,6 +23,33 @@ Where things live:
 
 ---
 
+## GS1 Eco (GS1-ECO2): wired in, not yet run on a phone (2026-12-01)
+
+The generation is chosen first in onboarding (`SibionicsGenerationSelectionView`,
+after OmnipodKit's pod-type screen) and kept in `CGMManagerState.generation`. It
+picks the engine variant (`eco2`), the scan filter (the advertised name: `P` + 5
+digits + 3 capitals + 1 digit), and a pairing path with no NFC and no account.
+
+* **Auth key:** the vendor constant is the GS3's own (`SibionicsRegistrationKey.gs3`,
+  via `SibionicsSensorGeneration.eco2AuthKey`). It is vendor-wide as far as one
+  account shows (`cgm-sibionics/.docs/eco2-to-confirm.md` item 1); a second
+  account's key that differs fails as `.keyRejected`, and the constant then becomes
+  a setting.
+* **Battery:** the transmitter reports it on the standard Battery service
+  (`180F`/`2A19`, read and notify), which the engine does not read. The manager
+  reads it beside the engine on connect and every 15 minutes, shows it in a
+  Transmitter section as High / Low (25 % or less) / Replace soon (10 % or less), with an alert for each of the last two; 25 % is the OEM app's own cut (`< 26`; `eco2-to-confirm.md` item 10).
+* **New sensor, same transmitter:** a changed activation time (more than 10
+  minutes) starts a new session: the old one is ended, both watermarks cleared,
+  the transmitter paired again. Untested on hardware.
+* **Bench, still owed:** iPhone, OEM app force-quit, pair, readings from ordinal 60,
+  then a Bluetooth toggle to exercise reconnect and backfill with no duplicates.
+* **Expected differences:** no trend arrow; Trio's value sits below the OEM app's
+  early in a session (about 2.4 mmol/L at the first displayed minute, decaying over
+  about two hours). Accuracy is unresolved; claim nothing.
+
+---
+
 ## Done: the GS3's end of wear (2026-11-29 02:08)
 
 Trio Test was left running over the end, and the last logs and the export settle

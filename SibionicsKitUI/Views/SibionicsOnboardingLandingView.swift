@@ -1,4 +1,5 @@
 import LoopKitUI
+import SibionicsKit
 import SwiftUI
 
 /// First screen of onboarding: what this is, the sensor, and the two things you
@@ -8,6 +9,7 @@ import SwiftUI
 /// list, then the primary actions pinned to the bottom, secondary first and
 /// primary last, with `ActionButtonStyle` supplying both.
 struct SibionicsOnboardingLandingView: View {
+    var generation: SibionicsSensorGeneration = .gs3
     var onShowPlacement: () -> Void
     var onContinue: () -> Void
 
@@ -28,10 +30,16 @@ struct SibionicsOnboardingLandingView: View {
                         Text("Before you begin")
                             .font(.title3)
                             .bold()
-                        Text(
-                            "Apply the sensor first, then connect to it here. A GS3 can connect to more than one device, but the official app may interfere with Trio, so we recommend keeping it closed while Trio is using it."
-                        )
-                        .fixedSize(horizontal: false, vertical: true)
+                        Text(Self.introduction(generation))
+                            .fixedSize(horizontal: false, vertical: true)
+                        if generation == .eco2 {
+                            Text("Force-quit the Sibionics app first")
+                                .font(.headline)
+                            Text(
+                                "A GS1 Eco talks to one app at a time. While the Sibionics app is open, even in the background, it keeps the connection and Trio cannot find the transmitter. Swipe the Sibionics app away in the app switcher before you continue."
+                            )
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
             }
@@ -39,10 +47,12 @@ struct SibionicsOnboardingLandingView: View {
             Spacer()
 
             VStack(spacing: 10) {
-                Button(action: onShowPlacement) {
-                    Text("Placement Guide")
+                if generation == .gs3 {
+                    Button(action: onShowPlacement) {
+                        Text("Placement Guide")
+                    }
+                    .buttonStyle(ActionButtonStyle(.secondary))
                 }
-                .buttonStyle(ActionButtonStyle(.secondary))
 
                 Button(action: onContinue) {
                     Text("Continue")
@@ -51,6 +61,15 @@ struct SibionicsOnboardingLandingView: View {
             }
             .padding(.horizontal)
             .padding(.bottom, 8)
+        }
+    }
+
+    static func introduction(_ generation: SibionicsSensorGeneration) -> String {
+        switch generation {
+        case .gs3:
+            return "Apply the sensor first, then connect to it here. A GS3 can connect to more than one device, but the official app may interfere with Trio, so we recommend keeping it closed while Trio is using it."
+        case .eco2:
+            return "Apply the sensor and start it with the Sibionics app first, then connect to the transmitter here. A GS1 Eco sends a glucose value only, with no trend arrow, and readings begin an hour after the sensor is started."
         }
     }
 }

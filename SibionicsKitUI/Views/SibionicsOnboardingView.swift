@@ -16,17 +16,29 @@ struct SibionicsOnboardingView: View {
     @State private var status: String?
     @State private var error: String?
     @State private var showPlacement = false
-    /// The pairing form is a second stage; the landing page comes first.
+    /// The generation choice comes first, then the landing page, then the
+    /// pairing form.
+    @State private var chosenGeneration = false
     @State private var showPairing = false
     @State private var expectedSerial: String?
     @State private var tagStatus: String?
 
     var body: some View {
         Group {
-            if showPairing {
+            if !chosenGeneration {
+                SibionicsGenerationSelectionView(
+                    initialValue: model.generation,
+                    onConfirm: { generation in
+                        model.setGeneration(generation)
+                        withAnimation { chosenGeneration = true }
+                    },
+                    onCancel: onCancel
+                )
+            } else if showPairing {
                 pairingForm
             } else {
                 SibionicsOnboardingLandingView(
+                    generation: model.generation,
                     onShowPlacement: { showPlacement = true },
                     onContinue: { withAnimation { showPairing = true } }
                 )
@@ -36,9 +48,17 @@ struct SibionicsOnboardingView: View {
         .toolbar {
             // Cancel leaves onboarding from the landing page; the pairing stage
             // goes back to the landing page instead.
-            if !showPairing {
+            if !chosenGeneration {
+                // The selection view brings its own Cancel.
+            } else if !showPairing {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Cancel", action: onCancel)
+                    Button {
+                        withAnimation { chosenGeneration = false }
+                    } label: {
+                        Image(systemName: "chevron.backward")
+                            .fontWeight(.semibold)
+                    }
+                    .accessibilityLabel("Back")
                 }
             } else {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -74,6 +94,9 @@ struct SibionicsOnboardingView: View {
                 }
             }
 
+            if model.generation == .eco2 {
+                eco2Sections
+            } else {
             Section {
                 Toggle("Use an existing account ID", isOn: $useExistingAccountID.animation())
                 if useExistingAccountID {
@@ -94,6 +117,7 @@ struct SibionicsOnboardingView: View {
                         "Trio generates a random account ID for this sensor. Only turn this on if you know your account ID and where to find it."
                 )
             }
+            }
 
             if let status {
                 Section { Text(status).font(.footnote).foregroundStyle(.secondary) }
@@ -110,6 +134,9 @@ struct SibionicsOnboardingView: View {
     /// unavailable or the tag cannot be read.
     private var scanPrompt: some View {
         VStack(spacing: 8) {
+            if model.generation == .eco2 {
+                eco2Prompt
+            } else {
             Button {
                 Task { await scanTagAndPair() }
             } label: {
@@ -129,12 +156,80 @@ struct SibionicsOnboardingView: View {
             }
             .buttonStyle(.plain)
             .disabled(!SibionicsNFCReader.isAvailable || busy)
+            }
         }
         .padding(.horizontal)
         .padding(.top, 10)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity)
         .background(.bar)
+    }
+
+    /// GS1 Eco: no tag and no account. The transmitter advertises its printed
+    /// connection code, which is what the scan matches.
+    @ViewBuilder private var eco2Sections: some View {
+        Section {
+            if candidates.isEmpty {
+                Text("Tap Find transmitter with the Sibionics app force-quit and the transmitter nearby.")
+                    .font(.footnote)
+            }
+            ForEach(candidates, id: \.peripheralID) { sensor in
+                Button {
+                    selected = sensor.peripheralID
+                } label: {
+                    HStack {
+                        Text(sensor.displayName).foregroundColor(.primary)
+                        Spacer()
+                        if selected == sensor.peripheralID {
+                            Image(systemName: "checkmark").foregroundColor(.accentColor)
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text("Transmitter")
+        } footer: {
+            Text("Trio connects with the vendor's fixed key; there is no account to enter. Readings start an hour after the sensor was started.")
+        }
+    }
+
+    private var eco2Prompt: some View {
+        Button {
+            Task { await findAndPairEco2() }
+        } label: {
+            HStack(spacing: 8) {
+                if busy { ProgressView().tint(.white) }
+                Image(systemName: "dot.radiowaves.left.and.right")
+                Text(candidates.count > 1 ? "Connect" : "Find transmitter")
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.accentColor.opacity(busy ? 0.4 : 1))
+            )
+            .foregroundColor(.white)
+            .font(.headline)
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+    }
+
+    /// Scans, then pairs when exactly one transmitter answers or one is chosen.
+    private func findAndPairEco2() async {
+        if selected == nil || candidates.count != 1 && !candidates.contains(where: { $0.peripheralID == selected }) {
+            await scan()
+            if candidates.isEmpty {
+                status = "No transmitter found. Force-quit the Sibionics app, move closer and try again."
+                return
+            }
+            if candidates.count > 1 {
+                selected = nil
+                status = "More than one transmitter found. Choose yours, then tap Connect."
+                return
+            }
+        }
+        await pair()
     }
 
     /// The official app's flow: read the applicator tag, use it to identify the

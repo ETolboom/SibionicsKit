@@ -12,4 +12,18 @@ public extension SibionicsCGMManager {
         setState(updated)
         reauthenticateAfterCredentialChange()
     }
+
+    /// Picks the product line, at the start of onboarding. A manager with a
+    /// sensor keeps its generation: change it only after the sensor is
+    /// discarded, because the engine variant and the stored session follow it.
+    @MainActor func setGeneration(_ generation: SibionicsSensorGeneration) {
+        guard state.generation != generation, state.mac == nil else { return }
+        var updated = state
+        updated.generation = generation
+        setState(updated)
+        // The engine was built for the other variant.
+        engine?.stop()
+        engine?.disconnect()
+        engine = nil
+    }
 }

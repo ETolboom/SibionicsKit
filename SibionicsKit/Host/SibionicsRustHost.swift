@@ -91,6 +91,18 @@ public final class SibionicsRustHost: @unchecked Sendable {
         }
     }
 
+    /// The transmitter's battery level from the standard Battery service
+    /// (`2A19`), for a GS1 Eco. The Rust engine does not read it; this goes
+    /// beside the engine over the same link. `nil` when there is no link, no
+    /// such characteristic, or the read fails.
+    public func readBatteryLevel() async -> Int? {
+        let peripheral = queue.sync { self.peripheral }
+        guard let peripheral,
+              let data = try? await peripheral.read(SibionicsGATT.batteryLevel),
+              let level = data.first else { return nil }
+        return Int(min(level, 100))
+    }
+
     /// Drops the BLE link; the engine sees a link loss.
     public func disconnect() {
         queue.async {

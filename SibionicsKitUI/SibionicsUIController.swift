@@ -92,7 +92,7 @@ final class SibionicsUIController: UINavigationController, CGMManagerOnboarding,
             onPairSensor: { [weak self] in self?.showPairing(for: model) }
         )
         setViewControllers(
-            [hostingController(settings, title: String(localized: "Sibionics GS3"), largeTitle: true)],
+            [hostingController(settings, title: model.generation.title, largeTitle: true)],
             animated: true
         )
     }

@@ -27,10 +27,11 @@ struct SibionicsSettingsView: View {
     var body: some View {
         List {
             sensorStatusSection
+            if model.generation == .eco2 { transmitterSection }
             sensorInformationSection
             if model.previousSensor != nil { previousSensorSection }
-            accountSection
-            if debugEnabled { registrationKeySection }
+            if model.generation.usesAccountID { accountSection }
+            if debugEnabled, model.generation == .gs3 { registrationKeySection }
             if debugEnabled { debugSection }
             managementSection
             deleteSection
@@ -225,12 +226,14 @@ struct SibionicsSettingsView: View {
         Section {
             // The sensor ID is shown in full: it identifies the sensor, and it
             // is printed on the packaging anyway. It is not the account id.
-            SibionicsSensorIdentityRows(
-                model: model.sensorModel,
-                sensorID: model.mac,
-                serial: model.sensorSerial,
-                firmware: model.sensorFirmware
-            )
+            if model.generation != .eco2 {
+                SibionicsSensorIdentityRows(
+                    model: model.sensorModel,
+                    sensorID: model.mac,
+                    serial: model.sensorSerial,
+                    firmware: model.sensorFirmware
+                )
+            }
             SibionicsSectionItem(
                 title: Text("Started at"),
                 value: model.activatedAt.map { Self.dateTime.string(from: $0) } ?? "-"
@@ -241,6 +244,33 @@ struct SibionicsSettingsView: View {
             )
         } header: {
             Text("Sensor")
+        }
+    }
+
+    /// The GS1 Eco's transmitter, which outlives the sensors on it: its battery
+    /// and identity. A GS3 has no separate transmitter.
+    @ViewBuilder private var transmitterSection: some View {
+        Section {
+            HStack {
+                Text("Battery").foregroundColor(.primary)
+                Spacer()
+                if let percent = model.transmitterBatteryPercent {
+                    let level = SibionicsTransmitterBattery.level(percent: percent)
+                    Text("\(level.title) (\(percent)%)")
+                        .foregroundColor(level == .high ? .secondary : (level == .low ? .orange : .red))
+                } else {
+                    Text("-").foregroundColor(.secondary)
+                }
+            }
+            SibionicsSensorIdentityRows(
+                model: model.sensorModel,
+                sensorID: model.mac,
+                serial: nil,
+                firmware: model.sensorFirmware,
+                idTitle: "Transmitter ID"
+            )
+        } header: {
+            Text("Transmitter")
         }
     }
 
