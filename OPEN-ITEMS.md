@@ -42,6 +42,10 @@ digits + 3 capitals + 1 digit), and a pairing path with no NFC and no account.
 * **New sensor, same transmitter:** a changed activation time (more than 10
   minutes) starts a new session: the old one is ended, both watermarks cleared,
   the transmitter paired again. Untested on hardware.
+* **Battery change, to test when it runs out:** the vendor's guide says data is
+  not lost on a battery change; the app's strings and an earlier note say a new
+  battery starts a new session. Record the ordinal, the activation time Trio
+  shows and the backfill before and after (`eco2-to-confirm.md` item 11).
 * **Bench, still owed:** iPhone, OEM app force-quit, pair, readings from ordinal 60,
   then a Bluetooth toggle to exercise reconnect and backfill with no duplicates.
 * **Expected differences:** no trend arrow; Trio's value sits below the OEM app's
