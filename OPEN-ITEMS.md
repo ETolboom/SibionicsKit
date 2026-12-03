@@ -51,12 +51,12 @@ digits + 3 capitals + 1 digit), and a pairing path with no NFC and no account.
   relaunches so far did backfill, but they forwarded one reading twice (below).
 * **Expected differences:** no trend arrow; Trio's value sits below the OEM app's
   early in a session (about 2.4 mmol/L at the first displayed minute, decaying over
-  about two hours). Accuracy is unresolved; claim nothing. The first 12.5 h
+  about two hours). Accuracy is unresolved; claim nothing. The full 47 h
   against the export show the gap does **not** fade after warm-up (below).
 
 ## GS1 Eco in Trio: the first 35 hours (2026-12-01 23:46 → 2026-12-03 10:27)
 
-From the kit's logs, the OEM export (2026-12-01 11:44 → 2026-12-02 00:19) and a
+From the kit's logs, the OEM export (2026-12-01 11:44 → 2026-12-03 10:24) and a
 G7 worn at the same time (Nightscout). Detail and scripts are in
 `sibionics-research` (`GS1-ECO2-protocol.md` §11).
 
@@ -70,14 +70,14 @@ G7 worn at the same time (Nightscout). Detail and scripts are in
 
 **Accuracy, the dosing gate (`eco2-to-confirm.md` item 4):**
 
-* Trio forwards the wire value. Against the OEM screen it was equal on only 7
-  of 152 readings, and 31 were 1.0 mmol/L or more apart (+2.4 … −2.0). The
+* Trio forwards the wire value. Against the OEM screen it was equal on only 34
+  of 561 readings, and 130 were 1.0 mmol/L or more apart (+2.4 … −2.8). The
   gap does not fade after warm-up.
-* There were stretches of 15–25 minutes where Trio read about 1 mmol/L below
-  the app near the low end, and others where it read up to 2 mmol/L above it.
-* Against the G7, both GS1 Eco series read proportionally low: slope 0.82,
-  r 0.97. The lows are where it matters: Trio counts more time below 70 than
-  the G7.
+* The OEM screen overshoots on falls: it drops 2–3 mmol/L below the wire, and
+  a G7 worn alongside sided with the wire each time.
+* Against the G7, both GS1 Eco series read proportionally low (wire: slope
+  0.82, r 0.97). The wire was closer to the G7 than the OEM screen was over the
+  full 47 h. Both count more time below 70 than the G7.
 * Not safe to dose from until a same-site fingerstick comparison says which
   value is right.
 
