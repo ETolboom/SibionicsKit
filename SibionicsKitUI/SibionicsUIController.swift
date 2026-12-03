@@ -89,7 +89,9 @@ final class SibionicsUIController: UINavigationController, CGMManagerOnboarding,
             debugEnabled: debugEnabled,
             onShowAccountID: { [weak self] in self?.showAccountID(for: model) },
             onShowPreviousSensor: { [weak self] in self?.showPreviousSensor(for: model) },
-            onPairSensor: { [weak self] in self?.showPairing(for: model) }
+            onPairSensor: { [weak self] in self?.showPairing(for: model) },
+            onShowAllReadings: { [weak self] in self?.showRecentReadings(for: model) },
+            onShowSample: { [weak self] in self?.showSample($0) }
         )
         setViewControllers(
             [hostingController(settings, title: model.generation.title, largeTitle: true)],
@@ -107,6 +109,28 @@ final class SibionicsUIController: UINavigationController, CGMManagerOnboarding,
         }
         pushViewController(
             hostingController(editor, title: String(localized: "Account ID"), largeTitle: false),
+            animated: true
+        )
+    }
+
+    private func showRecentReadings(for model: SibionicsCGMState) {
+        pushViewController(
+            hostingController(
+                SibionicsRecentReadingsView(model: model) { [weak self] in self?.showSample($0) },
+                title: String(localized: "Recent Readings"),
+                largeTitle: false
+            ),
+            animated: true
+        )
+    }
+
+    private func showSample(_ sample: GlucoseSample) {
+        pushViewController(
+            hostingController(
+                SibionicsSampleDetailView(sample: sample),
+                title: String(localized: "Reading"),
+                largeTitle: false
+            ),
             animated: true
         )
     }

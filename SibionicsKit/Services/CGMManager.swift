@@ -304,7 +304,11 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
 
     @MainActor func setState(_ newState: CGMManagerState) {
         state = newState
-        recentSamples = newState.recentSamples
+        // `state` keeps only the newest 12 (`recentSamplesPersistenceCap`), a
+        // prefix of the in-memory list of up to 100. Copying them back here on
+        // every write cut the list to 12, so only an emptied list (a session
+        // reset) is taken from the state; the rest is the list's own.
+        if newState.recentSamples.isEmpty { recentSamples = [] }
         delegateQueue?.async { [weak self] in
             guard let self else { return }
             self.cgmManagerDelegate?.cgmManagerDidUpdateState(self)

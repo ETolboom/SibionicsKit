@@ -4,9 +4,10 @@ import SibionicsKit
 import SwiftUI
 
 /// Laid out like DexKit's settings screen: sensor artwork and a lifecycle
-/// summary, a status card saying whether the sensor is OK, then sensor
-/// information and the settings. There is deliberately no glucose list here —
-/// the home page already shows the readings.
+/// summary, a status card saying whether the sensor is OK, then the latest
+/// readings (as SyaiKit's Recent Readings), sensor information and the
+/// settings. The list shows every record the sensor sent, including the ones
+/// Trio did not take, which the home page cannot show.
 ///
 /// Split into one `@ViewBuilder` per section — as a single expression the body
 /// exceeds what SwiftUI's inference will type-check in reasonable time.
@@ -19,6 +20,8 @@ struct SibionicsSettingsView: View {
     var onShowAccountID: (() -> Void)?
     var onShowPreviousSensor: (() -> Void)?
     var onPairSensor: (() -> Void)?
+    var onShowAllReadings: (() -> Void)?
+    var onShowSample: ((GlucoseSample) -> Void)?
 
     @State private var pendingAction: ManagementAction?
     @State private var shareURLs: [URL] = []
@@ -27,6 +30,7 @@ struct SibionicsSettingsView: View {
     var body: some View {
         List {
             sensorStatusSection
+            recentReadingsSection
             if model.generation == .eco2 { transmitterSection }
             sensorInformationSection
             if model.previousSensor != nil { previousSensorSection }
@@ -61,6 +65,42 @@ struct SibionicsSettingsView: View {
         }
         .sheet(isPresented: $showNFCDump) {
             SibionicsNFCDebugView()
+        }
+    }
+
+    // MARK: - Recent readings
+
+    /// The five newest readings and a link to the rest. Hidden until there is one.
+    @ViewBuilder private var recentReadingsSection: some View {
+        let samples = model.recentSamples
+        if !samples.isEmpty {
+            let showsRate = samples.contains { $0.rateOfChangeMgDLPerMinute != nil }
+            Section {
+                SibionicsReadingRowHeader(showsRate: showsRate)
+                let visible = Array(samples.prefix(5))
+                ForEach(visible.indices, id: \.self) { index in
+                    Button(action: { onShowSample?(visible[index]) }) {
+                        SibionicsReadingRow(sample: visible[index], showsRate: showsRate)
+                    }
+                }
+                if samples.count > 5 {
+                    Button(action: { onShowAllReadings?() }) {
+                        HStack {
+                            Text(String(
+                                format: String(localized: "Show all %d", comment: "link to the full recent readings list"),
+                                samples.count
+                            ))
+                                .foregroundColor(.accentColor)
+                            Spacer()
+                            Image(systemName: "chevron.forward")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Text("Recent Readings", comment: "recent readings section header")
+            }
         }
     }
 
