@@ -1,10 +1,11 @@
 # Open items
 
 The work list between this kit and a driver someone can dose from. State as of
-**2026-11-29 02:20 CET** (GS1 Eco sections: 2026-12-03), two generations at once: the **GS3** is the one on the
-arm and still needs its last hardware confirmations; the **GS1** has a full
-desk-derived protocol and no hardware evidence at all, so its list is "what to
-gather", not "what to confirm".
+**2026-12-03 15:00 CET** (GS3 sections: 2026-11-29). Three product lines: the
+**GS1 Eco** (GS1-ECO2) is the one on the arm and runs in Trio; the **GS3** ran
+its full wear in Trio and needs one more sensor for its last confirmation; the
+**GS1** has a desk-derived protocol and no hardware evidence at all, so its list
+is "what to gather", not "what to confirm".
 
 Where things live:
 
@@ -22,6 +23,82 @@ Where things live:
 * **This kit:** the Trio adapter (LoopKit `CGMManager`, UI, alerts, logs).
 
 ---
+
+## What blocks a dosing release (2026-12-03)
+
+**GS1 Eco**, in order of weight:
+
+1. **Accuracy** (`eco2-to-confirm.md` item 4). Trio forwards the wire value; it
+   was 1.0 mmol/L or more from the OEM screen on 130 of 561 readings, and both
+   read proportionally low against a G7 (slope 0.82). Settled only by a
+   same-site fingerstick series. Until then, not safe to dose from.
+2. **Pairing could pick the wrong transmitter** — fixed 2026-12-03, not yet
+   run on the phone. The scan matched any GS1 Eco by its name pattern and
+   paired at once when exactly one answered; while the OEM app holds your
+   transmitter it stops advertising (`eco2-to-confirm.md` item 9), so that one
+   could be a neighbour's. Onboarding now asks for the last four characters of
+   the printed code, as the official app does (`SibionicsConnectionCodeField`,
+   four boxes like G7SensorKit's), and the scan runs until a transmitter whose
+   name ends in them answers (`SibionicsSensorGeneration.eco2(advertisedName:
+   matchesCodeSuffix:)`); two that end alike are listed to choose from.
+3. **Starting a transmitter needs the OEM app** (below, *Finding and starting
+   a transmitter*). A brand-new transmitter's first activation (`0x05`) is
+   unimplemented; a new pack on a known transmitter needs no command but is
+   untested in Trio.
+4. **Hardware paths still untested in Trio:** Bluetooth off/on and out of
+   range (backfill works on relaunch; `ecoprobe` can force it), a new pack on
+   the same transmitter, a battery change (item 11; wait for the battery to run
+   out, which also tests the low-battery warning), a relaunch where a new pack's
+   ordinals restart below the stored watermark.
+5. **The vendor key** is one account's (item 1). A second account that is
+   refused shows `.keyRejected`; the key then becomes a setting.
+6. **The derived trend arrow** has not been compared with the OEM app's.
+
+**GS3:**
+
+1. `#1`, a factory-new sensor started by the Rust engine, when another GS3 is
+   worn. `#19`'s remaining codes need a sensor that fails during its wear.
+2. **Small:** `sensorExpired` is re-issued on every app launch (alert
+   bookkeeping is in memory only).
+
+**Both, before any release:**
+
+1. A few days of open loop, comparing Trio's recommendations with judgement.
+2. **Remove the extra diagnostic logging** (engine `b6fb12f`, kit `372b596`),
+   keeping what the runbooks rely on: `sensor status`, `not forwarded:`,
+   `flushing … backfilled`, `activating sensor`, `auth refused`, `glucose … ->`.
+3. **Release mechanics:** `cgm-sibionics` CHANGELOG and tag; point this kit at
+   the tag instead of a local checkout.
+4. **Licence:** `cgm-sibionics` is AGPL-3.0-or-later, this kit MIT; whether that
+   ships inside Trio on the App Store is open (cgm-sibionics README, Q8).
+
+## Finding and starting a transmitter (GS1 Eco)
+
+**Finding needs no cloud.** The OEM app asks its server for the transmitter
+(`/gs1eco/transmitter/query/transmitter/bindInfo/v2?connectionCode=…`,
+`/gs1eco/transmitter/bind {connectionCode, macAddress}`), but that is account
+bookkeeping: the transmitter **advertises its printed connection code as its
+BLE name** (`P42607MZR1`), and the MAC the auth frame needs is read from the
+device itself (`2A25`). So Trio finds it by the name pattern alone
+(`SibionicsSensorGeneration.isEco2(advertisedName:)`) and authenticates with
+the vendor constant — which is why it was found at once. The cost is that the
+scan cannot tell *your* transmitter from another one: blocker 2 above.
+
+**Starting:** two different events (`sibionics-research` `GS1-ECO2-protocol.md`
+§7d, §7e).
+
+* **A new sensor pack on a known transmitter** sends no command at all: the
+  2026-12-01 pack swap has no `0x05` and no `0x06` in its capture; the ordinal
+  simply restarts (405 → 257 in that capture, from the new pack's own start).
+  The cloud `sensor/bind/v2` only marks the pack used. So Trio can take over a
+  new pack without the OEM app, through the kit's new-session check (an
+  activation time that moves by more than 10 minutes). Untested in Trio.
+* **A brand-new transmitter's first activation** is a `0x05` exchange of four
+  frames, seen once (`eco2-to-confirm.md` item 3): one sample, no valid
+  checksum, a 12-byte payload of unknown meaning. Trio does not send it. Whether
+  a transmitter works without it is unknown, so a new transmitter is started
+  with the OEM app first. Settling it needs a second, unused transmitter and a
+  capture of its first activation.
 
 ## GS1 Eco (GS1-ECO2): wired in, running in Trio since 2026-12-01 23:46
 
@@ -46,10 +123,24 @@ digits + 3 capitals + 1 digit), and a pairing path with no NFC and no account.
   not lost on a battery change; the app's strings and an earlier note say a new
   battery starts a new session. Record the ordinal, the activation time Trio
   shows and the backfill before and after (`eco2-to-confirm.md` item 11).
+* **Low battery, how the user knows** (2026-12-03, as G6SensorKit PR #9): a
+  time-sensitive alert once an hour of reads says low; then, until an hour of
+  reads says otherwise, **Transmitter Low** on the home screen (ranked below
+  every other highlight) and a red-tinted warning row under Battery in
+  settings. The low state is persisted and tied to the transmitter
+  (`CGMManagerState.lowBatteryTransmitter`), so a relaunch keeps it and a new
+  transmitter does not inherit it. Untested until the battery runs down.
+* **Trend** (2026-12-03): the sensor sends none, and the OEM app's ported rule
+  cannot be fed yet (item 12), so the kit derives its own
+  (`SibionicsTrendEstimator`): a least-squares slope over the newest reading and
+  the one-minute readings of the five minutes before it, at least four readings
+  over three minutes, else no arrow. Flat under 1 mg/dL/min, diagonal from 1,
+  straight from 2. The log marks it `trend=…(derived)`. Not compared with the
+  OEM app's arrow.
 * **Bench:** pairing on an iPhone and readings from ordinal 60 are done (below).
-  Still owed: a Bluetooth toggle to exercise reconnect and backfill. The
-  relaunches so far did backfill, but they forwarded one reading twice (below).
-* **Expected differences:** no trend arrow; Trio's value sits below the OEM app's
+  Relaunch backfill works. Still owed: a Bluetooth toggle and out of range
+  (`ecoprobe` can force a gap if the phone will not).
+* **Expected differences:** Trio's value sits below the OEM app's
   early in a session (about 2.4 mmol/L at the first displayed minute, decaying over
   about two hours). Accuracy is unresolved; claim nothing. The full 47 h
   against the export show the gap does **not** fade after warm-up (below).
@@ -81,8 +172,8 @@ G7 worn at the same time (Nightscout). Detail and scripts are in
 * Not safe to dose from until a same-site fingerstick comparison says which
   value is right.
 
-**Kit defects found in the logs** (fixed 2026-12-03, unit-tested; not yet run
-on a phone):
+**Kit defects found in the logs** (fixed 2026-12-03; the fixes ran on the
+phone from 11:37, see *3 December on the fixed builds* below):
 
 * **Fixed: a reading forwarded twice** (ordinal 805, 2026-12-02 00:09). A
   GS1-ECO2 engine sends every record of a backfill as a `Reading` event *and*
@@ -118,6 +209,32 @@ on a phone):
   wire value.
 * **Open, small:** the GS3 path re-issues `sensorExpired` on every app
   launch.
+
+## 3 December on the fixed builds (11:37 → 15:00)
+
+Five relaunches (11:37, 11:45, 12:48, 14:36, 14:49) on the builds with the
+fixes above:
+
+* **No second link:** no `Malformed(BadLength 5)` after 11:37 (two before it).
+* **Resume after the watermark:** each relaunch read from the next ordinal,
+  one record, no re-sweep, no warm-up flash. Ordinals 2236–3109 contiguous.
+* **Four readings forwarded twice at 11:37**, the first launch of the fixed
+  build: the old build stopped persisting the engine's session at 10:43, so the
+  engine resumed from 2879 while the kit's watermark was 2932. The kit dropped
+  37 resends, but the first 16-record batch passed `alreadyForwarded`, which
+  after a relaunch sees only the 12 persisted samples. Trio's own 3.5-minute
+  filter (`GlucoseStorage`) kept them out of its store. **Fixed:** the kit now
+  persists the indices it forwarded over the last day
+  (`CGMManagerState.forwardedSequences`) and checks them.
+* **`00 03` is not only "not authenticated".** At 14:36 the relaunch came 26 s
+  after ordinal 3112; the read "after 3112" asked for a record that did not
+  exist yet, and the sensor answered `00 03`, which the engine reported as
+  `refused: notPaired`. The next live record arrived on time and nothing was
+  lost. The bench saw the same `00 03` for an unauthenticated read
+  (`eco2-to-confirm.md` item 6), so it is a general refusal; the engine should
+  not map it to "not paired" when the auth was acknowledged
+  (`eco2-to-confirm.md` item 13).
+* **Battery:** 54–63 %, High throughout; no alert.
 * **Open, older than these logs:** after a relaunch the engine's watermark
   comes from storage without its clock, so a new pack whose ordinals restart
   below it would read as replays until they overtake it. The kit's own
@@ -227,20 +344,8 @@ misbehaves).
 
 ## GS3: what blocks a dosing release
 
-1. `#1` if another GS3 is worn; `#19`'s remaining codes need a sensor that fails
-   *during* its wear. `#18` has an answer, just not the last one.
-2. A few days of open loop on the new sensor, comparing Trio's recommendations
-   with the official app and judgement, before closing the loop.
-3. **Remove the extra diagnostic logging** once these tests are done: the
-   engine logs every record, history page and ack (`b6fb12f`), and this kit
-   logs every reading with its decision (`372b596`). Keep what the runbook
-   relies on: `sensor status`, `not forwarded:`, `flushing … backfilled`,
-   `activating sensor`, `auth refused`.
-4. **Release mechanics:** write `cgm-sibionics`' CHANGELOG and tag `main`; point
-   this kit at the tag instead of a local checkout; move Trio's SibionicsKit
-   reference off the Swift driver (`c73dbda`) to the Rust kit's `main`.
-5. **Licence:** `cgm-sibionics` is AGPL-3.0-or-later, this kit MIT. Whether that
-   ships inside Trio on the App Store is open (cgm-sibionics README, Q8).
+Moved to *What blocks a dosing release* at the top. Trio's SibionicsKit
+reference has since moved off the Swift driver to this kit's `main`.
 
 ## GS1: what is landed, and where
 
