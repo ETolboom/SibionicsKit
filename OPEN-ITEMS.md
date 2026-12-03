@@ -1,7 +1,7 @@
 # Open items
 
 The work list between this kit and a driver someone can dose from. State as of
-**2026-11-29 02:20 CET**, two generations at once: the **GS3** is the one on the
+**2026-11-29 02:20 CET** (GS1 Eco sections: 2026-12-03), two generations at once: the **GS3** is the one on the
 arm and still needs its last hardware confirmations; the **GS1** has a full
 desk-derived protocol and no hardware evidence at all, so its list is "what to
 gather", not "what to confirm".
@@ -23,7 +23,7 @@ Where things live:
 
 ---
 
-## GS1 Eco (GS1-ECO2): wired in, not yet run on a phone (2026-12-01)
+## GS1 Eco (GS1-ECO2): wired in, running in Trio since 2026-12-01 23:46
 
 The generation is chosen first in onboarding (`SibionicsGenerationSelectionView`,
 after OmnipodKit's pod-type screen) and kept in `CGMManagerState.generation`. It
@@ -46,11 +46,72 @@ digits + 3 capitals + 1 digit), and a pairing path with no NFC and no account.
   not lost on a battery change; the app's strings and an earlier note say a new
   battery starts a new session. Record the ordinal, the activation time Trio
   shows and the backfill before and after (`eco2-to-confirm.md` item 11).
-* **Bench, still owed:** iPhone, OEM app force-quit, pair, readings from ordinal 60,
-  then a Bluetooth toggle to exercise reconnect and backfill with no duplicates.
+* **Bench:** pairing on an iPhone and readings from ordinal 60 are done (below).
+  Still owed: a Bluetooth toggle to exercise reconnect and backfill. The
+  relaunches so far did backfill, but they forwarded one reading twice (below).
 * **Expected differences:** no trend arrow; Trio's value sits below the OEM app's
   early in a session (about 2.4 mmol/L at the first displayed minute, decaying over
-  about two hours). Accuracy is unresolved; claim nothing.
+  about two hours). Accuracy is unresolved; claim nothing. The first 12.5 h
+  against the export show the gap does **not** fade after warm-up (below).
+
+## GS1 Eco in Trio: the first 35 hours (2026-12-01 23:46 → 2026-12-03 10:27)
+
+From the kit's logs, the OEM export (2026-12-01 11:44 → 2026-12-02 00:19) and a
+G7 worn at the same time (Nightscout). Detail and scripts are in
+`sibionics-research` (`GS1-ECO2-protocol.md` §11).
+
+**What works:**
+
+* Pairing with the vendor key worked. The first sweep from ordinal 1 dropped
+  the warm-up and forwarded every five-minute reading from 11:44.
+* Ordinals 60–2863 are contiguous and on time. Trio has every five-minute
+  reading from 2026-12-01 11:44 to 2026-12-03 10:24, with no gap.
+* Battery reads run every 15 minutes.
+
+**Accuracy, the dosing gate (`eco2-to-confirm.md` item 4):**
+
+* Trio forwards the wire value. Against the OEM screen it was equal on only 7
+  of 152 readings, and 31 were more than 1.0 mmol/L apart (+2.4 … −2.0). The
+  gap does not fade after warm-up.
+* There were stretches of 15–25 minutes where Trio read about 1 mmol/L below
+  the app near the low end, and others where it read up to 2 mmol/L above it.
+* Against the G7, both GS1 Eco series read proportionally low: slope 0.82,
+  r 0.97. The lows are where it matters: Trio counts more time below 70 than
+  the G7.
+* Not safe to dose from until a same-site fingerstick comparison says which
+  value is right.
+
+**Kit defects found in the logs:**
+
+* **A reading forwarded twice** (ordinal 805, 2026-12-02 00:09). `backfill(after:)`
+  ingests the readings the command returns. The same readings were already
+  ingested as they arrived, so a history batch goes through `ingest` twice.
+  `alreadyForwarded` then looks only at `state.recentSamples`, which keeps the
+  12 newest (`recentSamplesPersistenceCap`), so the oldest of a 16-record batch
+  passes it. The sync identifier is the same, so Trio probably drops it, but
+  both halves are bugs: ingest once, and check against `_recentSamples` (100)
+  or by sequence.
+* **Every relaunch opens a second link.** After the pair command, the first
+  `readReadings` issues another `ble connect` while the link is up. The sensor
+  refuses the `0x08` that was in flight (5 bytes, logged as
+  `Malformed(BadLength 5)`; it is the unauthenticated refusal), and the device
+  reads and auth run again. This happened on 4 of 4 relaunches. Also log that
+  5-byte reply as a refusal, not as a malformed packet.
+* **The whole backlog is re-swept on every relaunch.** About 50 batches go out,
+  all `already published`. That is 4 s today and about 20,000 records by
+  day 14. The pair command's `0x08` should start at the watermark.
+* **No timeout on a GATT read.** At 00:20:37 a read of `2A26` never completed,
+  and the launch sat for 11 minutes until the next one. Before that, nothing
+  arrived from 00:05:23 and no disconnect was logged; the OEM app probably held
+  the link (`eco2-to-confirm.md` item 9).
+* **Battery alert needs debouncing.** `2A19` ranged from 51 to 75 % over 34 h,
+  about 20 points down in a day and back overnight. A single read at or below
+  25 % should not raise *Low*.
+* **Small ones:**
+  * the log prints `mmol=?` for this generation;
+  * each relaunch briefly reports "warming up until 10:44 UTC" while the first
+    old batches arrive;
+  * the GS3 path re-issues `sensorExpired` on every app launch.
 
 ---
 
