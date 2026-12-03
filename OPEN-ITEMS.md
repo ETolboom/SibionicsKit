@@ -1,7 +1,7 @@
 # Open items
 
 The work list between this kit and a driver someone can dose from. State as of
-**2026-12-03 15:00 CET** (GS3 sections: 2026-11-29). Three product lines: the
+**2026-12-03 16:30 CET** (GS3 sections: 2026-11-29). Three product lines: the
 **GS1 Eco** (GS1-ECO2) is the one on the arm and runs in Trio; the **GS3** ran
 its full wear in Trio and needs one more sensor for its last confirmation; the
 **GS1** has a desk-derived protocol and no hardware evidence at all, so its list
@@ -26,39 +26,40 @@ Where things live:
 
 ## What blocks a dosing release (2026-12-03)
 
+The kit is feature-complete for both models as far as a user sees it:
+onboarding, pairing, readings, backfill, alerts, battery, trend, settings. What
+is left is evidence, not code, except where marked.
+
 **GS1 Eco**, in order of weight:
 
 1. **Accuracy** (`eco2-to-confirm.md` item 4). Trio forwards the wire value; it
    was 1.0 mmol/L or more from the OEM screen on 130 of 561 readings, and both
    read proportionally low against a G7 (slope 0.82). Settled only by a
    same-site fingerstick series. Until then, not safe to dose from.
-2. **Pairing could pick the wrong transmitter** — fixed 2026-12-03, not yet
-   run on the phone. The scan matched any GS1 Eco by its name pattern and
-   paired at once when exactly one answered; while the OEM app holds your
-   transmitter it stops advertising (`eco2-to-confirm.md` item 9), so that one
-   could be a neighbour's. Onboarding now asks for the last four characters of
-   the printed code, as the official app does (`SibionicsConnectionCodeField`,
-   four boxes like G7SensorKit's), and the scan runs until a transmitter whose
-   name ends in them answers (`SibionicsSensorGeneration.eco2(advertisedName:
-   matchesCodeSuffix:)`); two that end alike are listed to choose from.
-3. **Starting a transmitter needs the OEM app** (below, *Finding and starting
-   a transmitter*). A brand-new transmitter's first activation (`0x05`) is
-   unimplemented; a new pack on a known transmitter needs no command but is
-   untested in Trio.
-4. **Hardware paths still untested in Trio:** Bluetooth off/on and out of
-   range (backfill works on relaunch; `ecoprobe` can force it), a new pack on
-   the same transmitter, a battery change (item 11; wait for the battery to run
-   out, which also tests the low-battery warning), a relaunch where a new pack's
+2. **Starting a brand-new transmitter** (below, *Finding and starting a
+   transmitter*). Its first activation (`0x05`) is unimplemented, so a new
+   transmitter is started with the official app once. Needs a second, unused
+   transmitter and a capture of its first activation. A new sensor on a
+   transmitter Trio already knows needs no command, but is untested in Trio.
+3. **Hardware paths still untested in Trio:** Bluetooth off/on and out of
+   range (backfill works on relaunch; `ecoprobe` can force a gap), a new sensor
+   on the same transmitter, a battery change and the low-battery warning (item
+   11; waiting for the battery to run out), a relaunch where a new sensor's
    ordinals restart below the stored watermark.
-5. **The vendor key** is one account's (item 1). A second account that is
+4. **The vendor key** is one account's (item 1). A second account that is
    refused shows `.keyRejected`; the key then becomes a setting.
-6. **The derived trend arrow** has not been compared with the OEM app's.
+5. **The derived trend arrow** has not been compared with the OEM app's.
+6. **Small, code:** the engine reports a `00 03` reply to a read of a record
+   that does not exist yet as `notPaired` (item 13); harmless, misleading in
+   the log. A pairing from scratch (CGM deleted and added again) starts at the
+   newest record and does not fetch the sensor's earlier ones; decide whether a
+   first pairing should backfill.
 
 **GS3:**
 
 1. `#1`, a factory-new sensor started by the Rust engine, when another GS3 is
    worn. `#19`'s remaining codes need a sensor that fails during its wear.
-2. **Small:** `sensorExpired` is re-issued on every app launch (alert
+2. **Small, code:** `sensorExpired` is re-issued on every app launch (alert
    bookkeeping is in memory only).
 
 **Both, before any release:**
@@ -81,7 +82,9 @@ name match) or type its last four characters, then a G7-style search screen
 / GS3: the NFC tag and account id. Back walks it in reverse. The GS1 Eco
 placement guide is the GS1 Eco app's own wording and text-free drawings
 (`eco_placement_step1…4`); the transmitter picture is a drawing in the kit's
-style, not vendor art. Tested on the phone with one transmitter.
+style, not vendor art. Tested on the phone with one transmitter: scan and
+typed code both found and paired it; deleting the CGM closes the settings
+sheet; End Sensor and Delete CGM confirm with an alert.
 
 ## Finding and starting a transmitter (GS1 Eco)
 
@@ -92,8 +95,11 @@ bookkeeping: the transmitter **advertises its printed connection code as its
 BLE name** (`P42607MZR1`), and the MAC the auth frame needs is read from the
 device itself (`2A25`). So Trio finds it by the name pattern alone
 (`SibionicsSensorGeneration.isEco2(advertisedName:)`) and authenticates with
-the vendor constant — which is why it was found at once. The cost is that the
-scan cannot tell *your* transmitter from another one: blocker 2 above.
+the vendor constant — which is why it was found at once. The name pattern
+alone cannot tell *your* transmitter from another one (while the OEM app holds
+yours it stops advertising, so the one that answers could be a neighbour's),
+which is why pairing asks for the code: scanned in full, or its last four
+characters typed.
 
 **Starting:** two different events (`sibionics-research` `GS1-ECO2-protocol.md`
 §7d, §7e).
@@ -418,6 +424,13 @@ send, and any test whose failure costs someone their sensor.
 
 ## Done
 
+* **GS1 Eco, 1–3 Dec:** pairing with the vendor key and no cloud; contiguous
+  readings from the first hour; relaunch resumes after the watermark on one
+  link; persisted forwarded indices stop duplicates; derived trend; battery
+  High/Low with a sustained-low alert, home-screen **Transmitter Low** and a
+  settings warning; G7-style onboarding (code scanned or typed, search screen);
+  per-model placement guide; the CGM listed as one "Sibionics" entry with
+  GS1 Eco and GS3 as models.
 * **GS3, 20–22 Nov (Rust engine):** values identical to the official app's export
   in mmol/L (mg/dL up to 1 higher on ~58 % of readings, kept on purpose);
   switch-over from the Swift driver with no gap or duplicate; a 9½-hour gap

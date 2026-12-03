@@ -1,15 +1,24 @@
 # SibionicsKit
 
-Trio / Loop CGM driver for **Sibionics GS3** sensors, V3 firmware.
+Trio / Loop CGM driver for **Sibionics GS1 Eco** (GS1-ECO2) and **Sibionics GS3**
+(V3 firmware) sensors. One CGM in Trio's list; the model is chosen first in its
+onboarding.
 
 > ### Status: experimental, not yet for dosing
 >
 > The protocol runs in the Rust driver [`cgm-sibionics`](https://github.com/open-source-aid/cgm-sibionics),
 > a proof of concept for unified OS-AID drivers; this kit is the Trio adapter around
-> it. It has run on a GS3 in Trio since 2026-11-20: live readings and backfill match
-> the official app on every reading. Activating a new sensor and a sensor's end of life
-> have not been seen on hardware yet. What is open, and the plan to close it, is in
-> [`OPEN-ITEMS.md`](OPEN-ITEMS.md).
+> it.
+>
+> * **GS3:** ran a full 14-day wear in Trio (2026-11-15 → 29): live readings and
+>   backfill match the official app on every reading, and the end of wear was seen
+>   and handled. A factory-new sensor has not yet been started by the Rust engine.
+> * **GS1 Eco:** running in Trio since 2026-12-01: pairing, live readings,
+>   backfill, battery and a derived trend work. **Accuracy is unresolved**: the
+>   value on the wire differs from the official app's screen and reads low against
+>   a Dexcom G7, and only a fingerstick series can say which is right.
+>
+> What is open, and the plan to close it, is in [`OPEN-ITEMS.md`](OPEN-ITEMS.md).
 >
 > The earlier all-Swift driver is kept on the `swift-engine` branch. Sections below
 > that name Swift session, monitor or cipher classes describe that driver.
@@ -65,8 +74,9 @@ with nothing but its MAC and the account id that activated it.
 | | |
 |---|---|
 | Supported | **GS3**, protocol generation **V3** (`_V3.` in the Device Information software revision) |
+| Supported | **GS1 Eco** (`GS1-ECO2`): a disposable sensor with a reusable transmitter (see [GS1 Eco](#gs1-eco)) |
 | Not supported | **V2** firmware (different transport and auth; recognised and refused) |
-| Not supported | **GS1 / GS1 Pro** (a different product that shares some opcodes) |
+| Not supported | **GS1 / GS1 Pro** (the older GS1 line, whose glucose is computed on the phone) |
 | Not implemented | Re-binding a sensor to a different account, deactivation, OTA |
 
 ### GS3 vs GS1, and the V2/V3 firmware split
@@ -104,11 +114,41 @@ sensor stops behaving:
 | `2A29` manufacturer | `SISENSING-GNL` (global) |
 | `2A25` serial | the MAC, and the source of the cipher's IV |
 
+## GS1 Eco
+
+The GS1 Eco is a different product from the GS3 and from the older GS1, and its
+protocol is its own (`cgm-sibionics` crate `eco2`, open questions in its
+`.docs/eco2-to-confirm.md`). What a user and a reader of this kit need to know:
+
+* **A sensor and a transmitter.** The disposable sensor snaps onto a reusable
+  transmitter with a replaceable battery. Trio talks to the transmitter.
+* **Glucose is on the wire**, in 0.1 mmol/L, one record a minute; Trio forwards
+  one every five minutes. It is the value the transmitter sends, which is not
+  always the value the official app shows (Status, above).
+* **No account, no cloud.** The transmitter advertises the code printed on it
+  (`P42607MZR1`) as its Bluetooth name, and authenticates with a vendor key the
+  official app sends in the clear. So Trio finds it by that code alone.
+* **One app at a time.** While the official app holds the transmitter it stops
+  advertising, so onboarding asks the user to force-quit or remove that app.
+* **No trend on the wire.** The kit derives one from the one-minute readings
+  (`SibionicsTrendEstimator`): a slope over the last five minutes, Dexcom's cuts.
+* **Battery** is read from the standard Battery service, shown as High or Low as
+  the official app does, with an alert, a home-screen warning and a settings row
+  once it has held low for an hour.
+
+**Pairing** follows G7SensorKit: scan the QR code on the transmitter (or its box),
+which carries the full code and is matched exactly, or type its last four
+characters, as the official app asks. A search screen then waits for that
+transmitter and pairs with it. A new sensor on a transmitter Trio already knows
+needs no command (the official app sends none); the first start of a brand-new
+transmitter is a `0x05` exchange that is not implemented, so a new transmitter is
+started with the official app once (`OPEN-ITEMS.md`).
+
 ## Requirements
 
-* A Sibionics GS3 sensor. Nothing else.
+* A Sibionics GS3 sensor, or a GS1 Eco sensor and transmitter. Nothing else.
 
-The transport cipher's IV is derived from the sensor's MAC, and the MAC is the
+For a GS3, the transport cipher's IV is derived from the sensor's MAC, and the MAC is the
 sensor's own `0x2A25` serial number characteristic — read over GATT after
 connecting, so pairing needs no NFC scan, no printed code and nothing typed.
 (Verified against a hardware capture; the app's own ordering tricks do not
@@ -548,7 +588,7 @@ The protocol and BLE layers have no LoopKit dependency, so they can be exercised
 without the workspace:
 
 ```sh
-swift test        # 58 tests, no hardware
+swift test        # 64 tests, no hardware
 ```
 
 ## Position and disclaimer
