@@ -71,7 +71,7 @@ G7 worn at the same time (Nightscout). Detail and scripts are in
 **Accuracy, the dosing gate (`eco2-to-confirm.md` item 4):**
 
 * Trio forwards the wire value. Against the OEM screen it was equal on only 7
-  of 152 readings, and 31 were more than 1.0 mmol/L apart (+2.4 … −2.0). The
+  of 152 readings, and 31 were 1.0 mmol/L or more apart (+2.4 … −2.0). The
   gap does not fade after warm-up.
 * There were stretches of 15–25 minutes where Trio read about 1 mmol/L below
   the app near the low end, and others where it read up to 2 mmol/L above it.
