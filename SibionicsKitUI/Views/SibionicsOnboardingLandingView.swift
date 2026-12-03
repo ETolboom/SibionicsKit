@@ -9,37 +9,36 @@ import SwiftUI
 /// list, then the primary actions pinned to the bottom, secondary first and
 /// primary last, with `ActionButtonStyle` supplying both.
 struct SibionicsOnboardingLandingView: View {
-    var generation: SibionicsSensorGeneration = .gs3
-    var onShowPlacement: () -> Void
     var onContinue: () -> Void
+
+    @Environment(\.appName) private var appName
 
     var body: some View {
         VStack(alignment: .leading) {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack {
+                        // Shown before the model is chosen, so both are pictured.
+                        HStack(spacing: 24) {
                             Spacer()
-                            Image(imageName: "sensor")
-                                .resizable()
-                                .scaledToFit()
-                                .frame(height: 150)
-                                .padding(.bottom, 10)
+                            ForEach([SibionicsSensorGeneration.eco2, .gs3], id: \.self) { generation in
+                                Image(imageName: generation.imageName)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(height: 120)
+                            }
                             Spacer()
                         }
+                        .padding(.bottom, 10)
+                        .accessibilityHidden(true)
                         Text("Before you begin")
                             .font(.title3)
                             .bold()
-                        Text(Self.introduction(generation))
-                            .fixedSize(horizontal: false, vertical: true)
-                        if generation == .eco2 {
-                            Text("Force-quit the Sibionics app first")
-                                .font(.headline)
-                            Text(
-                                "A GS1 Eco talks to one app at a time. While the Sibionics app is open, even in the background, it keeps the connection and Trio cannot find the transmitter. Swipe the Sibionics app away in the app switcher before you continue."
-                            )
-                            .fixedSize(horizontal: false, vertical: true)
-                        }
+                        Text(String(
+                            format: String(localized: "Apply your sensor, then pair it here. %@ reads glucose from the sensor directly and takes care of the alarms and alerts, so the Sibionics app is not needed."),
+                            appName
+                        ))
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -47,13 +46,6 @@ struct SibionicsOnboardingLandingView: View {
             Spacer()
 
             VStack(spacing: 10) {
-                if generation == .gs3 {
-                    Button(action: onShowPlacement) {
-                        Text("Placement Guide")
-                    }
-                    .buttonStyle(ActionButtonStyle(.secondary))
-                }
-
                 Button(action: onContinue) {
                     Text("Continue")
                 }
@@ -61,15 +53,6 @@ struct SibionicsOnboardingLandingView: View {
             }
             .padding(.horizontal)
             .padding(.bottom, 8)
-        }
-    }
-
-    static func introduction(_ generation: SibionicsSensorGeneration) -> String {
-        switch generation {
-        case .gs3:
-            return "Apply the sensor first, then connect to it here. A GS3 can connect to more than one device, but the official app may interfere with Trio, so we recommend keeping it closed while Trio is using it."
-        case .eco2:
-            return "Apply the sensor and start it with the Sibionics app first, then connect to the transmitter here. A GS1 Eco sends a glucose value only, with no trend arrow, and readings begin an hour after the sensor is started."
         }
     }
 }

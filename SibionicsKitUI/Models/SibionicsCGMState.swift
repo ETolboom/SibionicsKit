@@ -99,9 +99,9 @@ public final class SibionicsCGMState: ObservableObject {
         refreshDerived()
     }
 
-    public func discover(codeSuffix: String? = nil) async throws -> [SibionicsBLECentral.DiscoveredSensor] {
+    public func discover(code: String? = nil) async throws -> [SibionicsBLECentral.DiscoveredSensor] {
         guard let manager else { return [] }
-        return try await manager.discoverSensors(codeSuffix: codeSuffix)
+        return try await manager.discoverSensors(code: code)
     }
 
     /// Stops reading and forgets the pairing, but leaves the CGM installed. The

@@ -41,13 +41,15 @@ struct SibionicsSettingsView: View {
             deleteSection
         }
         .listStyle(InsetGroupedListStyle())
-        .confirmationDialog(
+        // An alert, not a confirmation dialog: on recent iOS the dialog floats
+        // in the middle of the list as a popover, and these two are explicit,
+        // destructive confirmations.
+        .alert(
             pendingAction?.title ?? "",
             isPresented: Binding(
                 get: { pendingAction != nil },
                 set: { if !$0 { pendingAction = nil } }
             ),
-            titleVisibility: .visible,
             presenting: pendingAction
         ) { action in
             switch action {

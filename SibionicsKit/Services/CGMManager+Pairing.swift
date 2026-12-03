@@ -20,15 +20,15 @@ public extension SibionicsCGMManager {
         }
     }
 
-    /// `codeSuffix` (GS1 Eco): the last four characters of the transmitter's
-    /// printed connection code. The scan then keeps going until a transmitter
-    /// whose name ends in it answers, and returns only that one.
-    func discoverSensors(codeSuffix: String? = nil) async throws -> [SibionicsBLECentral.DiscoveredSensor] {
+    /// `code` (GS1 Eco): the transmitter's printed connection code, scanned in
+    /// full or its last four characters typed. The scan then keeps going until
+    /// that transmitter answers, and returns only it.
+    func discoverSensors(code: String? = nil) async throws -> [SibionicsBLECentral.DiscoveredSensor] {
         do {
             let generation = state.generation
             engineActivation = nil
-            let accept: (@Sendable (SibionicsBLECentral.DiscoveredSensor) -> Bool)? = codeSuffix.map { suffix in
-                { SibionicsSensorGeneration.eco2(advertisedName: $0.name, matchesCodeSuffix: suffix) }
+            let accept: (@Sendable (SibionicsBLECentral.DiscoveredSensor) -> Bool)? = code.map { code in
+                { SibionicsSensorGeneration.eco2(advertisedName: $0.name, matchesCode: code) }
             }
             return try await SibionicsBLECentral.shared.discoverSensors(accept: accept)
                 .filter { generation.matches(advertisedName: $0.name) }

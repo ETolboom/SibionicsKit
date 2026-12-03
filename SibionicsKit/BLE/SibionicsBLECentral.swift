@@ -157,6 +157,12 @@ public final class SibionicsBLECentral: NSObject, @unchecked Sendable {
         }
     }
 
+    /// Ends a running discovery now, returning what it found so far. For a
+    /// pairing screen the user leaves while it is still looking.
+    public func cancelDiscovery() {
+        queue.async { self.finishDiscovery() }
+    }
+
     // MARK: - Internals
 
     private func startScan(allowDuplicates: Bool) {

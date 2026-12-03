@@ -1,7 +1,19 @@
 import LoopKitUI
+import SibionicsKit
 import SwiftUI
 
-/// How to apply a GS3 sensor, in the app's own six steps.
+/// How to apply a sensor, in the official app's own steps for the model:
+/// six for a GS3, four for a GS1 Eco.
+///
+/// **GS1 Eco:** the wording is the GS1 Eco app's, from its `pair_sensor_step2…5`
+/// strings (the steps after scanning, with the app's "Step n:" prefix left
+/// off, since its step 1 is a scan this flow does elsewhere) and
+/// `pair_transmitter_desc_battery_note`. The drawings are that app's
+/// `ic_clean_skin`, `ic_prepare_your_sensor`, `ic_apply_your_sensor` and
+/// `ic_snap_onto_transmitter`, copied as `eco_placement_step1…4`; they carry
+/// no text. Same rule as below: verbatim, not paraphrased.
+///
+/// **GS3:**
 ///
 /// **The wording is the manufacturer's, copied verbatim** from the official
 /// app's localisation table — the `step_N_*` titles and their `step_N_guide_*`
@@ -18,18 +30,24 @@ import SwiftUI
 /// Structure follows `SyaiSensorPlacementView`: one card per step in a pager,
 /// dot indicators, Back/Next/Done pinned in the footer.
 struct SibionicsSensorPlacementView: View {
+    var generation: SibionicsSensorGeneration = .gs3
+
     @Environment(\.dismiss) private var dismiss
 
     @State private var step = 0
-    private static let stepCount = 6
+    private var stepCount: Int { generation == .eco2 ? 4 : 6 }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 TabView(selection: $step) {
-                    ForEach(0 ..< Self.stepCount, id: \.self) { index in
+                    ForEach(0 ..< stepCount, id: \.self) { index in
                         ScrollView {
-                            stepView(index + 1).padding()
+                            if generation == .eco2 {
+                                ecoStepView(index + 1).padding()
+                            } else {
+                                stepView(index + 1).padding()
+                            }
                         }
                         .tag(index)
                     }
@@ -125,10 +143,42 @@ struct SibionicsSensorPlacementView: View {
         }
     }
 
+    @ViewBuilder private func ecoStepView(_ number: Int) -> some View {
+        switch number {
+        case 1:
+            stepCard(number, Text("Clean the skin"), image: "eco_placement_step1") {
+                Text("Find a soft, fleshy area on the back of your upper arm. Clean the application site with an alcohol pad and let it air dry.")
+                callout(.caution, Text("Caution")) {
+                    bullet(Text("For easier transmitter installation, the product must be inserted in a visible position."))
+                }
+            }
+
+        case 2:
+            stepCard(number, Text("Unpack your sensor"), image: "eco_placement_step2") {
+                Text("Tear open the packaging to remove the applicator component pouch, and remove the base cap of the applicator component pouch downwards.")
+            }
+
+        case 3:
+            stepCard(number, Text("Apply your sensor"), image: "eco_placement_step3") {
+                Text("1. Remove the safety lock, position it vertically against your arm, and press the trigger button firmly. (*Keep the safety lock after removal to use it for battery extraction later.)")
+                Text("2. Remove the applicator. The sensor is now applied. Press down on the edges of the adhesive to ensure it stays in place. (*Dispose of the applicator as medical waste.)")
+            }
+
+        default:
+            stepCard(number, Text("Assemble with the paired transmitter"), image: "eco_placement_step4") {
+                Text("1. Align the three-contact points of the sensor with those of the transmitter, ensuring the installation direction is correct.")
+                Text("2. Insert the battery end of the transmitter into the sensor slot and press the other end of the transmitter to snap it into place. Check the transmitter; if it is securely fitted, the installation is successful. (*Ensure the transmitter is fully snapped into the sensor.)")
+                callout(.note, Text("Note")) {
+                    bullet(Text("*A brand-new battery must be used every time you replace the disposable sensor."))
+                }
+            }
+        }
+    }
+
     private var footer: some View {
         VStack(spacing: 14) {
             HStack(spacing: 8) {
-                ForEach(0 ..< Self.stepCount, id: \.self) { i in
+                ForEach(0 ..< stepCount, id: \.self) { i in
                     Circle()
                         .fill(i == step ? Color.accentColor : Color.secondary.opacity(0.3))
                         .frame(width: 7, height: 7)
@@ -145,7 +195,7 @@ struct SibionicsSensorPlacementView: View {
                     .buttonStyle(ActionButtonStyle(.secondary))
                 }
 
-                if step < Self.stepCount - 1 {
+                if step < stepCount - 1 {
                     Button {
                         withAnimation { step += 1 }
                     } label: {

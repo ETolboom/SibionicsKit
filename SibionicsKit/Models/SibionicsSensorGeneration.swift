@@ -80,6 +80,32 @@ public enum SibionicsSensorGeneration: String, CaseIterable, Sendable, Identifia
         return name.hasSuffix(suffix)
     }
 
+    /// The full connection code (`P42607MZR1`) in a scanned code's payload.
+    /// The QR on the transmitter carries exactly that; the box's code may wrap
+    /// it in more, so the code is looked for anywhere in the payload.
+    public static func eco2ConnectionCode(inScanned payload: String) -> String? {
+        let bytes = Array(payload.uppercased().utf8)
+        guard bytes.count >= 10 else { return nil }
+        for start in 0 ... bytes.count - 10 {
+            let candidate = String(decoding: bytes[start ..< start + 10], as: UTF8.self)
+            if isEco2(advertisedName: candidate) { return candidate }
+        }
+        return nil
+    }
+
+    /// Whether a transmitter advertising `name` is the one the user named:
+    /// by the full code when it was scanned, by its last four characters when
+    /// they were typed.
+    public static func eco2(advertisedName name: String?, matchesCode code: String) -> Bool {
+        if isEco2(advertisedName: code) { return name == code }
+        return eco2(advertisedName: name, matchesCodeSuffix: code)
+    }
+
+    /// A code the scan can look for: a full connection code or its last four.
+    public static func isValidEco2Code(_ code: String) -> Bool {
+        isEco2(advertisedName: code) || isValidEco2CodeSuffix(code)
+    }
+
     /// Whether a sensor advertising `name` belongs to this generation.
     public func matches(advertisedName name: String?) -> Bool {
         switch self {

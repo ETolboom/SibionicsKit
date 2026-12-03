@@ -2,15 +2,21 @@ import LoopKitUI
 import SibionicsKit
 import SwiftUI
 
-/// First screen of onboarding: which Sibionics sensor this is. Laid out like
-/// the insulin type picker (OmnipodKit's `InsulinTypeConfirmation`, LoopKit's
-/// `InsulinTypeChooser`): `CheckmarkListItem` rows with the check on the right.
-/// The choice is stored on the manager and decides the rest of the flow (NFC
-/// and account id for a GS3, the printed connection code for a GS1 Eco).
+/// First screen of onboarding: which Sibionics sensor this is. Laid out as
+/// OmnipodKit's `PodTypeSelection`: a line of help, `CheckmarkListItem` rows
+/// with the product pictured on the left (as `InsulinTypeChooser` does) and
+/// the check on the right, and the confirm button pinned below. The choice is
+/// stored on the manager and decides the rest of the flow.
 struct SibionicsGenerationSelectionView: View {
     @State private var selection: SibionicsSensorGeneration
     var onConfirm: (SibionicsSensorGeneration) -> Void
     var onCancel: () -> Void
+
+    @Environment(\.appName) private var appName
+    @State private var showPlacement = false
+
+    /// GS1 Eco first, then GS3.
+    private static let order: [SibionicsSensorGeneration] = [.eco2, .gs3]
 
     init(
         initialValue: SibionicsSensorGeneration,
@@ -23,14 +29,16 @@ struct SibionicsGenerationSelectionView: View {
     }
 
     var body: some View {
-        VStack {
+        VStack(alignment: .leading) {
             List {
                 Section {
-                    Text("Select the Sibionics sensor you are using. Pick the right one, or Trio will not be able to connect to it.")
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text(String(
+                        format: String(localized: "Select the Sibionics sensor to use with %@."),
+                        appName
+                    ))
                 }
                 Section {
-                    ForEach(SibionicsSensorGeneration.allCases) { generation in
+                    ForEach(Self.order) { generation in
                         CheckmarkListItem(
                             title: Text(generation.title),
                             description: Text(Self.detail(generation)),
@@ -40,23 +48,42 @@ struct SibionicsGenerationSelectionView: View {
                                     if isSelected { withAnimation { selection = generation } }
                                 }
                             )
-                        )
+                        ) {
+                            Image(imageName: generation.imageName)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 64, height: 64)
+                                .padding(.trailing)
+                                .accessibilityHidden(true)
+                        }
                     }
                 }
                 .buttonStyle(PlainButtonStyle()) // no row highlight on selection
             }
             .insetGroupedListStyle()
 
-            Button {
-                onConfirm(selection)
-            } label: {
-                Text("Continue")
-                    .actionButtonStyle(.primary)
-                    .padding()
+            VStack(spacing: 10) {
+                // For the model selected above.
+                Button {
+                    showPlacement = true
+                } label: {
+                    Text("Placement Guide")
+                        .actionButtonStyle(.secondary)
+                }
+                Button {
+                    onConfirm(selection)
+                } label: {
+                    Text("Confirm")
+                        .actionButtonStyle(.primary)
+                }
             }
+            .padding()
+        }
+        .sheet(isPresented: $showPlacement) {
+            SibionicsSensorPlacementView(generation: selection)
         }
         .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button("Cancel", action: onCancel)
             }
         }
@@ -64,8 +91,18 @@ struct SibionicsGenerationSelectionView: View {
 
     static func detail(_ generation: SibionicsSensorGeneration) -> String {
         switch generation {
-        case .gs3: return "Started with the applicator tag. Reports a trend arrow."
-        case .eco2: return "Identified by the code printed on the transmitter (starts with P). The trend arrow is calculated by Trio."
+        case .gs3: return "Paired by tapping the tag on the applicator."
+        case .eco2: return "Paired with the code printed on the transmitter."
+        }
+    }
+}
+
+extension SibionicsSensorGeneration {
+    /// The kit's artwork for this product line.
+    var imageName: String {
+        switch self {
+        case .gs3: return "sensor"
+        case .eco2: return "transmitter-eco"
         }
     }
 }

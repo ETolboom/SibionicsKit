@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500" viewBox="0 0 500 500">
+  <defs>
+    <filter id="s" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#8E95A6" flood-opacity="0.28"/>
+    </filter>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#EEEFF3"/>
+    </linearGradient>
+  </defs>
+  <!-- The GS1 Eco transmitter: a tall squircle, seen from the side with its printed code. -->
+  <rect x="140" y="80" width="220" height="340" rx="68" fill="url(#g)" stroke="#C9CDD8" stroke-width="7" filter="url(#s)"/>
+  <rect x="195" y="168" width="110" height="110" rx="10" fill="#FFFFFF" stroke="#E1E3EA" stroke-width="3"/>
+  <rect x="205" y="178" width="10" height="10" fill="#8A91A0"/>
+  <rect x="205" y="188" width="10" height="10" fill="#8A91A0"/>
+  <rect x="205" y="198" width="10" height="10" fill="#8A91A0"/>
+  <rect x="205" y="218" width="10" height="10" fill="#8A91A0"/>
+  <rect x="205" y="228" width="10" height="10" fill="#8A91A0"/>
+  <rect x="205" y="238" width="10" height="10" fill="#8A91A0"/>
+  <rect x="205" y="248" width="10" height="10" fill="#8A91A0"/>
+  <rect x="205" y="258" width="10" height="10" fill="#8A91A0"/>
+  <rect x="215" y="178" width="10" height="10" fill="#8A91A0"/>
+  <rect x="215" y="198" width="10" height="10" fill="#8A91A0"/>
+  <rect x="215" y="228" width="10" height="10" fill="#8A91A0"/>
+  <rect x="215" y="238" width="10" height="10" fill="#8A91A0"/>
+  <rect x="215" y="258" width="10" height="10" fill="#8A91A0"/>
+  <rect x="225" y="178" width="10" height="10" fill="#8A91A0"/>
+  <rect x="225" y="188" width="10" height="10" fill="#8A91A0"/>
+  <rect x="225" y="198" width="10" height="10" fill="#8A91A0"/>
+  <rect x="225" y="228" width="10" height="10" fill="#8A91A0"/>
+  <rect x="225" y="238" width="10" height="10" fill="#8A91A0"/>
+  <rect x="225" y="248" width="10" height="10" fill="#8A91A0"/>
+  <rect x="225" y="258" width="10" height="10" fill="#8A91A0"/>
+  <rect x="235" y="218" width="10" height="10" fill="#8A91A0"/>
+  <rect x="245" y="178" width="10" height="10" fill="#8A91A0"/>
+  <rect x="245" y="188" width="10" height="10" fill="#8A91A0"/>
+  <rect x="245" y="198" width="10" height="10" fill="#8A91A0"/>
+  <rect x="245" y="208" width="10" height="10" fill="#8A91A0"/>
+  <rect x="245" y="218" width="10" height="10" fill="#8A91A0"/>
+  <rect x="245" y="238" width="10" height="10" fill="#8A91A0"/>
+  <rect x="245" y="248" width="10" height="10" fill="#8A91A0"/>
+  <rect x="255" y="198" width="10" height="10" fill="#8A91A0"/>
+  <rect x="255" y="218" width="10" height="10" fill="#8A91A0"/>
+  <rect x="255" y="238" width="10" height="10" fill="#8A91A0"/>
+  <rect x="255" y="248" width="10" height="10" fill="#8A91A0"/>
+  <rect x="255" y="258" width="10" height="10" fill="#8A91A0"/>
+  <rect x="265" y="178" width="10" height="10" fill="#8A91A0"/>
+  <rect x="265" y="188" width="10" height="10" fill="#8A91A0"/>
+  <rect x="265" y="198" width="10" height="10" fill="#8A91A0"/>
+  <rect x="265" y="218" width="10" height="10" fill="#8A91A0"/>
+  <rect x="265" y="238" width="10" height="10" fill="#8A91A0"/>
+  <rect x="275" y="178" width="10" height="10" fill="#8A91A0"/>
+  <rect x="275" y="198" width="10" height="10" fill="#8A91A0"/>
+  <rect x="275" y="218" width="10" height="10" fill="#8A91A0"/>
+  <rect x="275" y="238" width="10" height="10" fill="#8A91A0"/>
+  <rect x="275" y="248" width="10" height="10" fill="#8A91A0"/>
+  <rect x="275" y="258" width="10" height="10" fill="#8A91A0"/>
+  <rect x="285" y="178" width="10" height="10" fill="#8A91A0"/>
+  <rect x="285" y="188" width="10" height="10" fill="#8A91A0"/>
+  <rect x="285" y="198" width="10" height="10" fill="#8A91A0"/>
+  <rect x="285" y="228" width="10" height="10" fill="#8A91A0"/>
+  <rect x="285" y="238" width="10" height="10" fill="#8A91A0"/>
+  <rect x="212" y="298" width="76" height="12" rx="6" fill="#A4AAB7"/>
+</svg>

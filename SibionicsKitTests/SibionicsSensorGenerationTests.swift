@@ -38,6 +38,24 @@ final class SibionicsSensorGenerationTests: XCTestCase {
         XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P12345MZR1", matchesCodeSuffix: "ZR1"))
     }
 
+    func testTheConnectionCodeIsFoundInAScan() {
+        // The QR on the transmitter: the code alone.
+        XCTAssertEqual(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "P12345MZR1"), "P12345MZR1")
+        // Wrapped in something longer, and in lower case.
+        XCTAssertEqual(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "https://x.example/?c=p12345mzr1&v=2"), "P12345MZR1")
+        XCTAssertNil(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "(01)06972831641414(21)2FNN4KKV1DG74N"))
+        XCTAssertNil(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "MZR1"))
+    }
+
+    func testAScannedCodeMatchesOnlyItsOwnName() {
+        XCTAssertTrue(SibionicsSensorGeneration.eco2(advertisedName: "P12345MZR1", matchesCode: "P12345MZR1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P99999MZR1", matchesCode: "P12345MZR1"))
+        XCTAssertTrue(SibionicsSensorGeneration.eco2(advertisedName: "P99999MZR1", matchesCode: "MZR1"))
+        XCTAssertTrue(SibionicsSensorGeneration.isValidEco2Code("P12345MZR1"))
+        XCTAssertTrue(SibionicsSensorGeneration.isValidEco2Code("MZR1"))
+        XCTAssertFalse(SibionicsSensorGeneration.isValidEco2Code("P12345"))
+    }
+
     func testTheEco2AuthKeyIsSixteenBytes() {
         XCTAssertEqual(SibionicsSensorGeneration.eco2AuthKey.count, 16)
     }

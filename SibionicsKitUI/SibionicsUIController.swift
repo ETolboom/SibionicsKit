@@ -60,7 +60,7 @@ final class SibionicsUIController: UINavigationController, CGMManagerOnboarding,
                         onFinish: { [weak self] in self?.finishOnboarding() },
                         onCancel: { [weak self] in self?.cancelOnboarding() }
                     ),
-                    title: String(localized: "Add Sibionics sensor"),
+                    title: "",
                     largeTitle: false
                 )],
                 animated: false
@@ -80,12 +80,23 @@ final class SibionicsUIController: UINavigationController, CGMManagerOnboarding,
         largeTitle: Bool
     ) -> DismissibleHostingController<AnyView> {
         let host = DismissibleHostingController(
-            content: AnyView(content.environmentObject(displayGlucosePreference)),
+            content: AnyView(
+                content
+                    .environmentObject(displayGlucosePreference)
+                    .environment(\.appName, Self.appDisplayName)
+            ),
             colorPalette: colorPalette
         )
         host.navigationItem.title = title
         host.navigationItem.largeTitleDisplayMode = largeTitle ? .always : .never
         return host
+    }
+
+    /// The host's name, for screens that say who is now connected.
+    private static var appDisplayName: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? "Trio"
     }
 
     private func showSettings(for model: SibionicsCGMState) {
@@ -164,7 +175,7 @@ final class SibionicsUIController: UINavigationController, CGMManagerOnboarding,
                     onFinish: { [weak self] in self?.popViewController(animated: true) },
                     onCancel: { [weak self] in self?.popViewController(animated: true) }
                 ),
-                title: String(localized: "Add Sibionics sensor"),
+                title: "",
                 largeTitle: false
             ),
             animated: true
