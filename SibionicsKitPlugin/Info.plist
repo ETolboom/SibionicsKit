@@ -19,7 +19,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>com.loopkit.Loop.CGMManagerDisplayName</key>
-	<string>Sibionics GS3</string>
+	<string>Sibionics</string>
 	<key>com.loopkit.Loop.CGMManagerIdentifier</key>
 	<string>SibionicsCGMManager</string>
 	<key>NSPrincipalClass</key>
