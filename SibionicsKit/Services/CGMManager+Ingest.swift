@@ -174,7 +174,13 @@ extension SibionicsCGMManager {
                     self.logger.debug("backfill: \(Self.describe(outcome))")
                     return
                 }
-                for reading in readings { self.ingest(reading) }
+                // A GS1-ECO2 engine already sent every record of the batch as
+                // a `Reading` event, which `handle` ingested; its outcome repeats
+                // them. Ingesting them again forwarded one reading twice
+                // (2026-12-02 00:09). A GS3 engine sends history only here.
+                if self.state.generation != .eco2 {
+                    for reading in readings { self.ingest(reading) }
+                }
                 self.flushPendingBackfill()
             } catch {
                 self.logger.debug("backfill failed: \(error)")
@@ -182,9 +188,12 @@ extension SibionicsCGMManager {
         }
     }
 
+    /// Checks the in-memory samples (up to 100), not the 12 persisted in
+    /// `state`: a 16-record backfill pushes its oldest out of those 12, and
+    /// that is how one reading was forwarded twice on 2026-12-02.
     @MainActor func alreadyForwarded(_ date: Date) -> Bool {
         if state.latestSample?.date == date { return true }
-        return state.recentSamples.contains { $0.date == date && $0.wasForwarded }
+        return recentSamples.contains { $0.date == date && $0.wasForwarded }
     }
 
     // MARK: - Glucose log
@@ -210,8 +219,13 @@ extension SibionicsCGMManager {
     /// One greppable line per reading with a value, whatever happens to it:
     /// `glucose time=… seq=… mmol=… mgdl=… trend=… rate=… q=… src=… -> decision`.
     @MainActor func logGlucose(_ reading: FfiReading, date: Date, decision: String) {
-        // The raw layout is a GS3 record's; a GS1-ECO2's value is the wire byte.
-        let mmol = (state.generation == .gs3 ? Self.mmolTenths(raw: reading.raw) : nil).map { "\($0 / 10).\($0 % 10)" } ?? "?"
+        // The raw layout is a GS3 record's. A GS1-ECO2's value is the wire
+        // byte in 0.1 mmol/L, and its mg/dL is that x 18.0182 rounded, so
+        // dividing back recovers it exactly.
+        let tenths: UInt16? = state.generation == .gs3
+            ? Self.mmolTenths(raw: reading.raw)
+            : reading.mgdl.map { UInt16((Double($0) / 18.0182 * 10).rounded()) }
+        let mmol = tenths.map { "\($0 / 10).\($0 % 10)" } ?? "?"
         let mgdl = reading.mgdl.map(String.init) ?? "none"
         let trend = reading.trend.map { "\($0)" } ?? "none"
         let rate = reading.rateDeciMgdlPerMin.map { String(format: "%+.1f", Double($0) / 10) } ?? "none"

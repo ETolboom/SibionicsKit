@@ -44,6 +44,24 @@ final class SibionicsAlertEvaluatorTests: XCTestCase {
         XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 0), .replaceSoon)
     }
 
+    /// One low read is a voltage dip, not a flat battery: the alert waits for
+    /// an hour of them (2A19 swung 51–75 % in a day on a live transmitter).
+    func testTheBatteryAlertWaitsForAnHourOfLowReads() {
+        func reads(_ percents: [Int], every minutes: Double = 15) -> [(at: Date, percent: Int)] {
+            percents.enumerated().map { index, percent in
+                (at: now.addingTimeInterval(-Double(percents.count - 1 - index) * minutes * 60), percent: percent)
+            }
+        }
+        // Too few reads to say anything.
+        XCTAssertNil(SibionicsTransmitterBattery.sustained(reads([20, 20]), now: now))
+        // One dip among higher reads: the hour's highest is not low.
+        XCTAssertEqual(SibionicsTransmitterBattery.sustained(reads([40, 22, 38]), now: now), 40)
+        // Every read in the hour low: low.
+        XCTAssertEqual(SibionicsTransmitterBattery.sustained(reads([24, 22, 23, 25]), now: now), 25)
+        // Reads older than the hour do not count.
+        XCTAssertNil(SibionicsTransmitterBattery.sustained(reads([90, 20, 20], every: 40), now: now))
+    }
+
     /// A flat battery is often why the readings stopped: both are said.
     func testALowBatteryDoesNotHideSignalLoss() {
         XCTAssertEqual(due(lastReadingAge: 30 * 60, battery: 5), [.signalLoss, .transmitterBatteryReplace])

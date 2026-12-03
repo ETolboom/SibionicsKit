@@ -52,7 +52,10 @@ extension SibionicsCGMManager {
             reportedFault: state.sensorFault,
             expired: expired,
             launchedAt: launchedAt,
-            transmitterBatteryPercent: state.generation == .eco2 ? transmitterBatteryPercent : nil,
+            // The display shows the latest read; the alert waits for a level
+            // that held for an hour.
+            transmitterBatteryPercent: state.generation == .eco2
+                ? SibionicsTransmitterBattery.sustained(batteryReads, now: now) : nil,
             now: now
         )
         guard due != raisedAlerts else { return }

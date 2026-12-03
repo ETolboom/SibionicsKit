@@ -147,6 +147,24 @@ public enum SibionicsTransmitterBattery: Equatable, Sendable {
         return .high
     }
 
+    /// The battery level an alert goes by: the highest read in the last
+    /// `window`, and only once at least `minimumReads` fall in it. `2A19`
+    /// behaves like a cell voltage, not a charge gauge: over 34 h on one
+    /// transmitter it moved between 51 and 75 %, about 20 points down over a
+    /// day and back overnight (`sibionics-research` §11). So one read at or
+    /// below a threshold says little; every read for an hour does. `nil` means
+    /// too few reads to say, and raises nothing.
+    public static func sustained(
+        _ reads: [(at: Date, percent: Int)],
+        now: Date = Date(),
+        window: TimeInterval = 60 * 60,
+        minimumReads: Int = 3
+    ) -> Int? {
+        let recent = reads.filter { $0.at <= now && now.timeIntervalSince($0.at) <= window }
+        guard recent.count >= minimumReads else { return nil }
+        return recent.map(\.percent).max()
+    }
+
     public var title: String {
         switch self {
         case .high: return LocalizedString("High", comment: "Transmitter battery: fine")

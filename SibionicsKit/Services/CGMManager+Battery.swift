@@ -19,6 +19,9 @@ extension SibionicsCGMManager {
             }
             self.logger.debug("transmitter battery: \(percent)%")
             self.transmitterBatteryPercent = percent
+            let now = Date()
+            self.batteryReads.append((at: now, percent: percent))
+            self.batteryReads.removeAll { now.timeIntervalSince($0.at) > 2 * 60 * 60 }
             self.evaluateAlerts()
         }
     }

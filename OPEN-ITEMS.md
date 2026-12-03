@@ -81,37 +81,48 @@ G7 worn at the same time (Nightscout). Detail and scripts are in
 * Not safe to dose from until a same-site fingerstick comparison says which
   value is right.
 
-**Kit defects found in the logs:**
+**Kit defects found in the logs** (fixed 2026-12-03, unit-tested; not yet run
+on a phone):
 
-* **A reading forwarded twice** (ordinal 805, 2026-12-02 00:09). `backfill(after:)`
-  ingests the readings the command returns. The same readings were already
-  ingested as they arrived, so a history batch goes through `ingest` twice.
-  `alreadyForwarded` then looks only at `state.recentSamples`, which keeps the
-  12 newest (`recentSamplesPersistenceCap`), so the oldest of a 16-record batch
-  passes it. The sync identifier is the same, so Trio probably drops it, but
-  both halves are bugs: ingest once, and check against `_recentSamples` (100)
-  or by sequence.
-* **Every relaunch opens a second link.** After the pair command, the first
-  `readReadings` issues another `ble connect` while the link is up. The sensor
-  refuses the `0x08` that was in flight (5 bytes, logged as
-  `Malformed(BadLength 5)`; it is the unauthenticated refusal), and the device
-  reads and auth run again. This happened on 4 of 4 relaunches. Also log that
-  5-byte reply as a refusal, not as a malformed packet.
-* **The whole backlog is re-swept on every relaunch.** About 50 batches go out,
-  all `already published`. That is 4 s today and about 20,000 records by
-  day 14. The pair command's `0x08` should start at the watermark.
-* **No timeout on a GATT read.** At 00:20:37 a read of `2A26` never completed,
-  and the launch sat for 11 minutes until the next one. Before that, nothing
-  arrived from 00:05:23 and no disconnect was logged; the OEM app probably held
-  the link (`eco2-to-confirm.md` item 9).
-* **Battery alert needs debouncing.** `2A19` ranged from 51 to 75 % over 34 h,
-  about 20 points down in a day and back overnight. A single read at or below
-  25 % should not raise *Low*.
-* **Small ones:**
-  * the log prints `mmol=?` for this generation;
-  * each relaunch briefly reports "warming up until 10:44 UTC" while the first
-    old batches arrive;
-  * the GS3 path re-issues `sensorExpired` on every app launch.
+* **Fixed: a reading forwarded twice** (ordinal 805, 2026-12-02 00:09). A
+  GS1-ECO2 engine sends every record of a backfill as a `Reading` event *and*
+  returns the first batch as the command's outcome, and `backfill(after:)`
+  ingested both. `alreadyForwarded` then looked only at the 12 samples kept in
+  `state`, so the oldest of a 16-record batch passed it. Now the outcome is
+  ingested only for a GS3 (whose engine sends history only there), and the
+  check reads the in-memory samples (up to 100).
+* **Fixed: every relaunch opened a second link** (4 of 4 relaunches). The
+  host's `ReadReadings` arrived while the pair's `0x08` was still out, so the
+  engine began a second session on a live link; the sensor refused the request
+  in flight, which was logged as `Malformed(BadLength 5)`. In cgm-sibionics
+  `424d9f0` a read covered by the request already out waits for its batch, an
+  earlier one asks again on the same link, and an unexpected `0x08` status
+  reply is logged as one.
+* **Fixed: the whole backlog was re-swept on every relaunch** (about 50
+  batches on day 2, 20,000 records by day 14). A new session's `0x08` now
+  starts after the stored watermark (same commit). This also removes the brief
+  "warming up" state after a relaunch, which came from the old ordinal-1
+  batches.
+* **Retracted: "no timeout on a GATT read".** Reads and writes time out after
+  8 s (`SibionicsBLEPeripheral.defaultTimeout`). During the 00:05–00:31 gap
+  nothing ran at all: no 90 s stall catch-up, no 6-minute signal-loss check, no
+  8 s timeout. So the app was suspended or killed, not stuck in our code.
+  What remains is an iOS fact: a suspended app whose sensor sends nothing is
+  not woken.
+* **Fixed: battery alert debouncing.** `2A19` ranged from 51 to 75 % over
+  34 h, about 20 points down in a day and back overnight. The alert now goes by
+  the highest read in the last hour, and only once there are three reads in it
+  (`SibionicsTransmitterBattery.sustained`); the settings row still shows the
+  latest read.
+* **Fixed: the log printed `mmol=?`** for this generation; it now prints the
+  wire value.
+* **Open, small:** the GS3 path re-issues `sensorExpired` on every app
+  launch.
+* **Open, older than these logs:** after a relaunch the engine's watermark
+  comes from storage without its clock, so a new pack whose ordinals restart
+  below it would read as replays until they overtake it. The kit's own
+  new-session check needs a published record to see the jump. Untested on
+  hardware, like the rest of the new-pack path.
 
 ---
 
