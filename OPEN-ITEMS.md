@@ -72,6 +72,17 @@ Where things live:
 4. **Licence:** `cgm-sibionics` is AGPL-3.0-or-later, this kit MIT; whether that
    ships inside Trio on the App Store is open (cgm-sibionics README, Q8).
 
+## Onboarding (2026-12-03)
+
+Before you begin → model selector (GS1 Eco first, pictured, Placement Guide
+for the selected model) → Close the Sibionics App (required for a GS1 Eco,
+skippable for a GS3) → GS1 Eco: scan the transmitter's QR (full code, exact
+name match) or type its last four characters, then a G7-style search screen
+/ GS3: the NFC tag and account id. Back walks it in reverse. The GS1 Eco
+placement guide is the GS1 Eco app's own wording and text-free drawings
+(`eco_placement_step1…4`); the transmitter picture is a drawing in the kit's
+style, not vendor art. Tested on the phone with one transmitter.
+
 ## Finding and starting a transmitter (GS1 Eco)
 
 **Finding needs no cloud.** The OEM app asks its server for the transmitter
