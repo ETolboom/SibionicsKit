@@ -45,7 +45,7 @@ public final class SibionicsCGMState: ObservableObject {
     public var hasSensor: Bool { managerState.mac != nil }
     public var accountID: String? { manager?.accountID }
     public var generation: SibionicsSensorGeneration { managerState.generation }
-    public var transmitterBatteryPercent: Int? { manager?.transmitterBatteryPercent }
+    public var transmitterBatteryLevel: SibionicsTransmitterBattery? { manager?.transmitterBatteryLevel }
 
     public func setGeneration(_ generation: SibionicsSensorGeneration) {
         manager?.setGeneration(generation)

@@ -38,7 +38,7 @@ digits + 3 capitals + 1 digit), and a pairing path with no NFC and no account.
 * **Battery:** the transmitter reports it on the standard Battery service
   (`180F`/`2A19`, read and notify), which the engine does not read. The manager
   reads it beside the engine on connect and every 15 minutes, shows it in a
-  Transmitter section as High / Low (25 % or less) / Replace soon (10 % or less), with an alert for each of the last two; 25 % is the OEM app's own cut (`< 26`; `eco2-to-confirm.md` item 10).
+  Transmitter section as High or Low, with no percentage, as the OEM app does. Low, and its alert, only once every read for an hour was 25 % or less (at least three reads); 25 % is the OEM app's own cut (`< 26`; `eco2-to-confirm.md` item 10). The percentage stays in the log.
 * **New sensor, same transmitter:** a changed activation time (more than 10
   minutes) starts a new session: the old one is ended, both watermarks cleared,
   the transmitter paired again. Untested on hardware.
@@ -112,8 +112,8 @@ on a phone):
 * **Fixed: battery alert debouncing.** `2A19` ranged from 51 to 75 % over
   34 h, about 20 points down in a day and back overnight. The alert now goes by
   the highest read in the last hour, and only once there are three reads in it
-  (`SibionicsTransmitterBattery.sustained`); the settings row still shows the
-  latest read.
+  (`SibionicsTransmitterBattery.sustained`). The settings row shows only High or
+  Low by the same rule; the "Replace soon" tier is gone.
 * **Fixed: the log printed `mmol=?`** for this generation; it now prints the
   wire value.
 * **Open, small:** the GS3 path re-issues `sensorExpired` on every app

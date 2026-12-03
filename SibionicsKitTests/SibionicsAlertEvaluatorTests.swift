@@ -29,19 +29,15 @@ final class SibionicsAlertEvaluatorTests: XCTestCase {
         XCTAssertEqual(due(battery: 71), [])
         XCTAssertEqual(due(battery: SibionicsAlertEvaluator.batteryLowAt + 1), [])
         XCTAssertEqual(due(battery: SibionicsAlertEvaluator.batteryLowAt), [.transmitterBatteryLow])
-        XCTAssertEqual(due(battery: SibionicsAlertEvaluator.batteryReplaceAt + 1), [.transmitterBatteryLow])
-        XCTAssertEqual(due(battery: SibionicsAlertEvaluator.batteryReplaceAt), [.transmitterBatteryReplace])
-        XCTAssertEqual(due(battery: 5), [.transmitterBatteryReplace])
+        XCTAssertEqual(due(battery: 5), [.transmitterBatteryLow])
         XCTAssertEqual(due(paired: false, battery: 5), [], "no sensor, no alerts")
     }
 
-    func testTheBatteryReadsHighLowOrReplaceSoon() {
+    func testTheBatteryReadsHighOrLowAsTheOEMAppDoes() {
         XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 71), .high)
         XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 26), .high)
         XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 25), .low)
-        XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 11), .low)
-        XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 10), .replaceSoon)
-        XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 0), .replaceSoon)
+        XCTAssertEqual(SibionicsTransmitterBattery.level(percent: 0), .low)
     }
 
     /// One low read is a voltage dip, not a flat battery: the alert waits for
@@ -60,11 +56,18 @@ final class SibionicsAlertEvaluatorTests: XCTestCase {
         XCTAssertEqual(SibionicsTransmitterBattery.sustained(reads([24, 22, 23, 25]), now: now), 25)
         // Reads older than the hour do not count.
         XCTAssertNil(SibionicsTransmitterBattery.sustained(reads([90, 20, 20], every: 40), now: now))
+
+        // The settings row follows the same rule: no reads, nothing shown; a
+        // single low read still shows High; an hour of low reads shows Low.
+        XCTAssertNil(SibionicsTransmitterBattery.shown([], now: now))
+        XCTAssertEqual(SibionicsTransmitterBattery.shown(reads([20]), now: now), .high)
+        XCTAssertEqual(SibionicsTransmitterBattery.shown(reads([40, 22, 38]), now: now), .high)
+        XCTAssertEqual(SibionicsTransmitterBattery.shown(reads([24, 22, 23, 25]), now: now), .low)
     }
 
     /// A flat battery is often why the readings stopped: both are said.
     func testALowBatteryDoesNotHideSignalLoss() {
-        XCTAssertEqual(due(lastReadingAge: 30 * 60, battery: 5), [.signalLoss, .transmitterBatteryReplace])
+        XCTAssertEqual(due(lastReadingAge: 30 * 60, battery: 5), [.signalLoss, .transmitterBatteryLow])
     }
 
     /// After a long quit the last reading is hours old; signal loss waits for

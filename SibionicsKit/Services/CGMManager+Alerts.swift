@@ -9,8 +9,7 @@ public extension SibionicsAlert {
         switch self {
         case .sensorExpired,
              .signalLoss,
-             .transmitterBatteryLow,
-             .transmitterBatteryReplace: return .timeSensitive
+             .transmitterBatteryLow: return .timeSensitive
         case .sensorFailed: return .critical
         }
     }

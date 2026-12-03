@@ -23,10 +23,8 @@ public enum SibionicsAlert: String, CaseIterable, Sendable {
     case sensorFailed
     /// 14 days are up.
     case sensorExpired
-    /// The transmitter's own battery (GS1 Eco only) is nearly flat.
+    /// The transmitter's own battery (GS1 Eco only) has been low for an hour.
     case transmitterBatteryLow
-    /// The transmitter's battery is nearly flat: replace it soon.
-    case transmitterBatteryReplace
 
     public var identifier: String { rawValue }
 
@@ -40,8 +38,6 @@ public enum SibionicsAlert: String, CaseIterable, Sendable {
             return LocalizedString("Sensor session ended", comment: "Alert title: sensor has expired")
         case .transmitterBatteryLow:
             return LocalizedString("Transmitter battery low", comment: "Alert title: transmitter battery low")
-        case .transmitterBatteryReplace:
-            return LocalizedString("Replace transmitter battery", comment: "Alert title: transmitter battery nearly flat")
         }
     }
 
@@ -67,11 +63,6 @@ public enum SibionicsAlert: String, CaseIterable, Sendable {
                 "The battery of your Sibionics transmitter is low. Readings stop when it runs out, so replace the battery soon.",
                 comment: "Alert body: transmitter battery low"
             )
-        case .transmitterBatteryReplace:
-            return LocalizedString(
-                "The battery of your Sibionics transmitter is almost empty. Replace it soon: readings stop when it runs out.",
-                comment: "Alert body: transmitter battery nearly flat"
-            )
         }
     }
 }
@@ -92,8 +83,6 @@ public enum SibionicsAlertEvaluator {
     /// `completeReadCharacteristicWithBattery:…`, `cmp #0x1a`), so 25 is the
     /// last level it calls fine.
     public static let batteryLowAt = 25
-    /// At or below this the battery should be replaced soon.
-    public static let batteryReplaceAt = 10
 
     /// - Parameters:
     ///   - sensorPaired: a sensor is stored, so these alerts are meaningful.
@@ -124,27 +113,33 @@ public enum SibionicsAlertEvaluator {
             due.insert(.signalLoss)
         }
         // Independent of the rest: a flat battery is the reason for the others.
-        // One alert at a time: "replace soon" takes over from "low".
-        switch transmitterBatteryPercent.map(SibionicsTransmitterBattery.level(percent:)) {
-        case .low?: due.insert(.transmitterBatteryLow)
-        case .replaceSoon?: due.insert(.transmitterBatteryReplace)
-        case .high?, nil: break
+        if transmitterBatteryPercent.map(SibionicsTransmitterBattery.level(percent:)) == .low {
+            due.insert(.transmitterBatteryLow)
         }
         return due
     }
 }
 
-/// How the GS1 Eco transmitter's battery reads to the user. The OEM app never
-/// shows a percentage; it treats below 26 as low (`SibionicsAlertEvaluator`).
+/// How the GS1 Eco transmitter's battery reads to the user: High or Low, as in
+/// the OEM app, which never shows a percentage and treats below 26 as low
+/// (`SibionicsAlertEvaluator`).
 public enum SibionicsTransmitterBattery: Equatable, Sendable {
     case high
     case low
-    case replaceSoon
 
     public static func level(percent: Int) -> SibionicsTransmitterBattery {
-        if percent <= SibionicsAlertEvaluator.batteryReplaceAt { return .replaceSoon }
-        if percent <= SibionicsAlertEvaluator.batteryLowAt { return .low }
-        return .high
+        percent <= SibionicsAlertEvaluator.batteryLowAt ? .low : .high
+    }
+
+    /// What the settings row shows: Low only once the level has held for an
+    /// hour (`sustained`), the same rule as the alert. With too few reads to
+    /// say, a battery that was read at all shows High; `nil` when none was.
+    public static func shown(
+        _ reads: [(at: Date, percent: Int)],
+        now: Date = Date()
+    ) -> SibionicsTransmitterBattery? {
+        guard !reads.isEmpty else { return nil }
+        return sustained(reads, now: now).map(level(percent:)) ?? .high
     }
 
     /// The battery level an alert goes by: the highest read in the last
@@ -169,7 +164,6 @@ public enum SibionicsTransmitterBattery: Equatable, Sendable {
         switch self {
         case .high: return LocalizedString("High", comment: "Transmitter battery: fine")
         case .low: return LocalizedString("Low", comment: "Transmitter battery: low")
-        case .replaceSoon: return LocalizedString("Replace soon", comment: "Transmitter battery: nearly flat")
         }
     }
 }

@@ -254,10 +254,9 @@ struct SibionicsSettingsView: View {
             HStack {
                 Text("Battery").foregroundColor(.primary)
                 Spacer()
-                if let percent = model.transmitterBatteryPercent {
-                    let level = SibionicsTransmitterBattery.level(percent: percent)
-                    Text("\(level.title) (\(percent)%)")
-                        .foregroundColor(level == .high ? .secondary : (level == .low ? .orange : .red))
+                if let level = model.transmitterBatteryLevel {
+                    Text(level.title)
+                        .foregroundColor(level == .high ? .secondary : .orange)
                 } else {
                     Text("-").foregroundColor(.secondary)
                 }
