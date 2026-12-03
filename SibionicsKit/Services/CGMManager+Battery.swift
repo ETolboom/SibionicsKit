@@ -23,8 +23,23 @@ extension SibionicsCGMManager {
             let now = Date()
             self.batteryReads.append((at: now, percent: percent))
             self.batteryReads.removeAll { now.timeIntervalSince($0.at) > 2 * 60 * 60 }
+            self.updateLowBatteryTransmitter(now: now)
             self.transmitterBatteryPercent = percent
             self.evaluateAlerts()
         }
+    }
+
+    /// Sets or clears the persisted low flag once an hour of reads says which
+    /// (`SibionicsTransmitterBattery.sustained`); with too few reads, after a
+    /// relaunch, it keeps what it was.
+    @MainActor func updateLowBatteryTransmitter(now: Date = Date()) {
+        guard let sustained = SibionicsTransmitterBattery.sustained(batteryReads, now: now) else { return }
+        let low = SibionicsTransmitterBattery.level(percent: sustained) == .low
+        let transmitter = low ? state.peripheralID : nil
+        guard transmitter != state.lowBatteryTransmitter else { return }
+        logger.info("transmitter battery \(low ? "low" : "no longer low") (highest of the last hour: \(sustained)%)")
+        var updated = state
+        updated.lowBatteryTransmitter = transmitter
+        setState(updated)
     }
 }

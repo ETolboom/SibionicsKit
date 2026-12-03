@@ -73,6 +73,9 @@ public final class SibionicsBLECentral: NSObject, @unchecked Sendable {
         let continuation: CheckedContinuation<[DiscoveredSensor], Error>
         var found: [UUID: DiscoveredSensor] = [:]
         let settleWindow: TimeInterval
+        /// Only sightings this accepts are kept, and only they start the
+        /// settle window, so the scan runs until one answers or it times out.
+        let accept: (@Sendable (DiscoveredSensor) -> Bool)?
         var settle: DispatchWorkItem?
         let timeout: DispatchWorkItem
         var finished = false
@@ -131,7 +134,8 @@ public final class SibionicsBLECentral: NSObject, @unchecked Sendable {
     /// known about the sensor.
     public func discoverSensors(
         scanTimeout: TimeInterval = 20,
-        settleWindow: TimeInterval = 1.5
+        settleWindow: TimeInterval = 1.5,
+        accept: (@Sendable (DiscoveredSensor) -> Bool)? = nil
     ) async throws -> [DiscoveredSensor] {
         try await ensurePoweredOn()
         return try await withCheckedThrowingContinuation { continuation in
@@ -144,6 +148,7 @@ public final class SibionicsBLECentral: NSObject, @unchecked Sendable {
                 self.pendingDiscovery = PendingDiscovery(
                     continuation: continuation,
                     settleWindow: settleWindow,
+                    accept: accept,
                     timeout: timeoutItem
                 )
                 self.queue.asyncAfter(deadline: .now() + scanTimeout, execute: timeoutItem)
@@ -283,15 +288,17 @@ extension SibionicsBLECentral: CBCentralManagerDelegate {
 
         if var discovery = pendingDiscovery, !discovery.finished {
             let rssi = RSSI.intValue
+            let sighting = DiscoveredSensor(
+                peripheralID: peripheral.identifier,
+                name: advertisedName ?? peripheral.name,
+                rssi: rssi,
+                manufacturerData: manufacturerData
+            )
+            if let accept = discovery.accept, !accept(sighting) { return }
             if let existing = discovery.found[peripheral.identifier], existing.rssi >= rssi {
                 // keep the stronger sighting
             } else {
-                discovery.found[peripheral.identifier] = DiscoveredSensor(
-                    peripheralID: peripheral.identifier,
-                    name: advertisedName ?? peripheral.name,
-                    rssi: rssi,
-                    manufacturerData: manufacturerData
-                )
+                discovery.found[peripheral.identifier] = sighting
             }
             if discovery.settle == nil {
                 let settle = DispatchWorkItem { [weak self] in self?.finishDiscovery() }

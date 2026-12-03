@@ -64,13 +64,26 @@ extension SibionicsCGMManager {
         }
 
         let date = Date(timeIntervalSince1970: TimeInterval(reading.timeMs) / 1000)
-        let trend = Self.trend(reading.trend)
         let value = Double(mgdl)
+        var trend = Self.trend(reading.trend)
+        var rate = reading.rateDeciMgdlPerMin.map { Double($0) / 10 }
+        // A GS1 Eco sends no trend; derive one from its one-minute readings.
+        var derivedTrend: SibionicsTrendEstimator.Estimate?
+        if reading.trend == nil, state.generation == .eco2 {
+            derivedTrend = SibionicsTrendEstimator.estimate(
+                newest: (date: date, mgdl: value),
+                earlier: recentSamples.map { (date: $0.date, mgdl: $0.valueMgDL) }
+            )
+            if let derivedTrend {
+                trend = derivedTrend.trend
+                rate = derivedTrend.rateMgDLPerMinute
+            }
+        }
 
         // The sensor sends its latest record again when another app (the
         // official one) connects, and once more on every reconnect. The same
         // record has the same time, so a time already forwarded is a resend.
-        if alreadyForwarded(date) {
+        if alreadyForwarded(date, sequence: sequence) {
             logGlucose(reading, date: date, decision: "dropped: already forwarded")
             return
         }
@@ -78,7 +91,7 @@ extension SibionicsCGMManager {
             date: date,
             valueMgDL: value,
             trend: trend,
-            rateOfChangeMgDLPerMinute: reading.rateDeciMgdlPerMin.map { Double($0) / 10 },
+            rateOfChangeMgDLPerMinute: rate,
             sequence: sequence,
             rawDisplayMgDL: value,
             elapsedSeconds: state.activatedAt.map { date.timeIntervalSince($0) },
@@ -104,12 +117,12 @@ extension SibionicsCGMManager {
             if !outsideWear {
                 recordForwardingOutcome(forSequence: sequence, wasForwarded: false, skipReason: reason)
             }
-            logGlucose(reading, date: date, decision: "not forwarded: \(reason)")
+            logGlucose(reading, date: date, decision: "not forwarded: \(reason)", derived: derivedTrend)
             return
         }
         guard Self.isOnForwardGrid(sequence: sequence) else {
             recordForwardingOutcome(forSequence: sequence, wasForwarded: false, skipReason: "Off the 5-min grid")
-            logGlucose(reading, date: date, decision: "not forwarded: off the 5-min grid")
+            logGlucose(reading, date: date, decision: "not forwarded: off the 5-min grid", derived: derivedTrend)
             return
         }
 
@@ -129,8 +142,9 @@ extension SibionicsCGMManager {
             device: device
         )
 
-        logGlucose(reading, date: date, decision: "forwarded")
+        logGlucose(reading, date: date, decision: "forwarded", derived: derivedTrend)
         var stamped = state
+        stamped.noteForwarded(sequence)
         if !reading.historical {
             stamped.latestSample = sample.withForwardingOutcome(wasForwarded: true, skipReason: nil)
         }
@@ -190,9 +204,12 @@ extension SibionicsCGMManager {
 
     /// Checks the in-memory samples (up to 100), not the 12 persisted in
     /// `state`: a 16-record backfill pushes its oldest out of those 12, and
-    /// that is how one reading was forwarded twice on 2026-12-02.
-    @MainActor func alreadyForwarded(_ date: Date) -> Bool {
+    /// that is how one reading was forwarded twice on 2026-12-02. After a
+    /// relaunch the in-memory list is those 12 again, so the persisted indices
+    /// of the last day's forwarded readings are checked too (2026-12-03 11:37).
+    @MainActor func alreadyForwarded(_ date: Date, sequence: UInt16) -> Bool {
         if state.latestSample?.date == date { return true }
+        if state.forwardedSequences.contains(sequence) { return true }
         return recentSamples.contains { $0.date == date && $0.wasForwarded }
     }
 
@@ -218,7 +235,12 @@ extension SibionicsCGMManager {
 
     /// One greppable line per reading with a value, whatever happens to it:
     /// `glucose time=… seq=… mmol=… mgdl=… trend=… rate=… q=… src=… -> decision`.
-    @MainActor func logGlucose(_ reading: FfiReading, date: Date, decision: String) {
+    @MainActor func logGlucose(
+        _ reading: FfiReading,
+        date: Date,
+        decision: String,
+        derived: SibionicsTrendEstimator.Estimate? = nil
+    ) {
         // The raw layout is a GS3 record's. A GS1-ECO2's value is the wire
         // byte in 0.1 mmol/L, and its mg/dL is that x 18.0182 rounded, so
         // dividing back recovers it exactly.
@@ -227,8 +249,10 @@ extension SibionicsCGMManager {
             : reading.mgdl.map { UInt16((Double($0) / 18.0182 * 10).rounded()) }
         let mmol = tenths.map { "\($0 / 10).\($0 % 10)" } ?? "?"
         let mgdl = reading.mgdl.map(String.init) ?? "none"
-        let trend = reading.trend.map { "\($0)" } ?? "none"
-        let rate = reading.rateDeciMgdlPerMin.map { String(format: "%+.1f", Double($0) / 10) } ?? "none"
+        // A derived trend is marked, so it is not mistaken for the sensor's.
+        let trend = derived.map { "\($0.trend)(derived)" } ?? reading.trend.map { "\($0)" } ?? "none"
+        let rate = derived.map { String(format: "%+.1f", $0.rateMgDLPerMinute) }
+            ?? reading.rateDeciMgdlPerMin.map { String(format: "%+.1f", Double($0) / 10) } ?? "none"
         let time = Self.glucoseTimeFormatter.string(from: date)
         let offset = TimeZone.current.secondsFromGMT(for: date) / 3600
         logger.debug(

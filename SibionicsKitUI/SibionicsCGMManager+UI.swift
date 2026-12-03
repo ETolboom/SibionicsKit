@@ -69,7 +69,15 @@ extension SibionicsCGMManager: @retroactive CGMManagerUI {
                 state: .normalCGM
             )
         case .active:
-            return nil
+            // Below everything else, as in G6SensorKit: when readings stop,
+            // Signal Loss is what the home screen should say, and settings
+            // explains the battery.
+            guard transmitterBatteryLow else { return nil }
+            return SibionicsStatusHighlight(
+                localizedMessage: String(localized: "Transmitter\nLow", comment: "Status highlight: the transmitter battery is low"),
+                imageName: "battery.0percent",
+                state: .warning
+            )
         case .expired:
             return SibionicsStatusHighlight(
                 localizedMessage: String(localized: "Sensor\nExpired", comment: "Status highlight: expired"),

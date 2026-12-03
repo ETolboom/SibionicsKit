@@ -22,6 +22,8 @@ struct SibionicsOnboardingView: View {
     @State private var showPairing = false
     @State private var expectedSerial: String?
     @State private var tagStatus: String?
+    /// GS1 Eco: the last four characters of the transmitter's printed code.
+    @State private var codeSuffix = ""
 
     var body: some View {
         Group {
@@ -166,32 +168,56 @@ struct SibionicsOnboardingView: View {
     }
 
     /// GS1 Eco: no tag and no account. The transmitter advertises its printed
-    /// connection code, which is what the scan matches.
+    /// connection code as its name, and every GS1 Eco in range matches the
+    /// pattern, so the user types the code's last four characters, as in the
+    /// official app, and only the transmitter whose name ends in them is
+    /// paired. Without the code, a neighbour's transmitter could answer while
+    /// the official app holds the user's own (it stops advertising then).
     @ViewBuilder private var eco2Sections: some View {
         Section {
-            if candidates.isEmpty {
-                Text("Tap Find transmitter with the Sibionics app force-quit and the transmitter nearby.")
-                    .font(.footnote)
+            Text("Enter the last four characters of the code on the back of your transmitter, for example MZR1 in P42607MZR1.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            SibionicsConnectionCodeField(code: $codeSuffix) { _ in
+                Task { await findAndPairEco2() }
             }
-            ForEach(candidates, id: \.peripheralID) { sensor in
-                Button {
-                    selected = sensor.peripheralID
-                } label: {
-                    HStack {
-                        Text(sensor.displayName).foregroundColor(.primary)
-                        Spacer()
-                        if selected == sensor.peripheralID {
-                            Image(systemName: "checkmark").foregroundColor(.accentColor)
+            .padding(.vertical, 6)
+            .disabled(busy)
+            .onChange(of: codeSuffix) { _, _ in
+                candidates = []
+                selected = nil
+                error = nil
+            }
+        } header: {
+            Text("Transmitter code")
+        } footer: {
+            Text("Force-quit the Sibionics app first: while it is connected, the transmitter cannot be found. Trio connects with the vendor's fixed key; there is no account to enter. Readings start an hour after the sensor was started.")
+        }
+
+        // Only when two transmitters in range end in the same four characters.
+        if candidates.count > 1 {
+            Section {
+                ForEach(candidates, id: \.peripheralID) { sensor in
+                    Button {
+                        selected = sensor.peripheralID
+                    } label: {
+                        HStack {
+                            Text(sensor.displayName).foregroundColor(.primary)
+                            Spacer()
+                            if selected == sensor.peripheralID {
+                                Image(systemName: "checkmark").foregroundColor(.accentColor)
+                            }
                         }
                     }
                 }
+            } header: {
+                Text("Choose your transmitter")
             }
-        } header: {
-            Text("Transmitter")
-        } footer: {
-            Text("Trio connects with the vendor's fixed key; there is no account to enter. Readings start an hour after the sensor was started.")
         }
     }
+
+    private var eco2CodeIsValid: Bool { SibionicsSensorGeneration.isValidEco2CodeSuffix(codeSuffix) }
 
     private var eco2Prompt: some View {
         Button {
@@ -200,36 +226,60 @@ struct SibionicsOnboardingView: View {
             HStack(spacing: 8) {
                 if busy { ProgressView().tint(.white) }
                 Image(systemName: "dot.radiowaves.left.and.right")
-                Text(candidates.count > 1 ? "Connect" : "Find transmitter")
+                Text("Connect")
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.accentColor.opacity(busy ? 0.4 : 1))
+                    .fill(Color.accentColor.opacity(busy || !eco2CodeIsValid ? 0.4 : 1))
             )
             .foregroundColor(.white)
             .font(.headline)
         }
         .buttonStyle(.plain)
-        .disabled(busy)
+        .disabled(busy || !eco2CodeIsValid)
     }
 
-    /// Scans, then pairs when exactly one transmitter answers or one is chosen.
+    /// Scans for the transmitter whose name ends in the typed code, then pairs
+    /// with it. Two that end alike (rare) are listed for the user to choose.
     private func findAndPairEco2() async {
-        if selected == nil || candidates.count != 1 && !candidates.contains(where: { $0.peripheralID == selected }) {
-            await scan()
-            if candidates.isEmpty {
-                status = "No transmitter found. Force-quit the Sibionics app, move closer and try again."
+        guard !busy, eco2CodeIsValid else { return }
+        let code = codeSuffix
+        if candidates.count > 1 {
+            guard let selected, candidates.contains(where: { $0.peripheralID == selected }) else {
+                status = "Choose your transmitter, then tap Connect."
                 return
             }
-            if candidates.count > 1 {
-                selected = nil
-                status = "More than one transmitter found. Choose yours, then tap Connect."
-                return
-            }
+            await pair()
+            return
         }
-        await pair()
+        busy = true
+        error = nil
+        status = "Looking for the transmitter ending in \(code)…"
+        do {
+            candidates = try await model.discover(codeSuffix: code)
+        } catch {
+            self.error = error.localizedDescription
+            status = nil
+            busy = false
+            return
+        }
+        busy = false
+        // The code may have changed while the scan ran.
+        guard code == codeSuffix else { return }
+        switch candidates.count {
+        case 0:
+            status = nil
+            error = "No transmitter ending in \(code) was found. Check the code, force-quit the Sibionics app, move closer and try again."
+        case 1:
+            selected = candidates[0].peripheralID
+            status = "Found \(candidates[0].displayName)."
+            await pair()
+        default:
+            selected = nil
+            status = "More than one transmitter ends in \(code). Choose yours, then tap Connect."
+        }
     }
 
     /// The official app's flow: read the applicator tag, use it to identify the

@@ -29,6 +29,8 @@ public enum SibionicsSensorGeneration: String, CaseIterable, Sendable, Identifia
         }
     }
 
+    /// The sensor sends its own trend. A GS1 Eco's is derived by the kit
+    /// (`SibionicsTrendEstimator`).
     public var hasTrend: Bool { self == .gs3 }
     public var usesAccountID: Bool { self == .gs3 }
     public var usesNFC: Bool { self == .gs3 }
@@ -45,6 +47,37 @@ public enum SibionicsSensorGeneration: String, CaseIterable, Sendable, Identifia
             && bytes[1 ... 5].allSatisfy(digit)
             && bytes[6 ... 8].allSatisfy(upper)
             && digit(bytes[9])
+    }
+
+    /// How many characters of the connection code the user types: the last
+    /// four (`MZR1` of `P42607MZR1`), as the official app asks for them.
+    public static let eco2CodeSuffixLength = 4
+
+    /// What the user typed, reduced to what can be part of a code: letters
+    /// upper-cased, anything that is not a letter or digit dropped, at most
+    /// four characters.
+    public static func normalizedEco2CodeSuffix(_ input: String) -> String {
+        String(
+            input.uppercased()
+                .filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+                .prefix(eco2CodeSuffixLength)
+        )
+    }
+
+    /// A complete suffix in the shape of the name's tail: three capitals and a
+    /// digit.
+    public static func isValidEco2CodeSuffix(_ code: String) -> Bool {
+        isEco2(advertisedName: "P00000" + code)
+    }
+
+    /// Whether a transmitter advertising `name` is the one whose printed code
+    /// ends in `suffix`. The scan matches on this alone: the name pattern
+    /// matches every GS1 Eco in range, and while the official app holds the
+    /// user's transmitter it stops advertising, so without the code the one
+    /// that answers can be someone else's.
+    public static func eco2(advertisedName name: String?, matchesCodeSuffix suffix: String) -> Bool {
+        guard let name, isEco2(advertisedName: name), isValidEco2CodeSuffix(suffix) else { return false }
+        return name.hasSuffix(suffix)
     }
 
     /// Whether a sensor advertising `name` belongs to this generation.

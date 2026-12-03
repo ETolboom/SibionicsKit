@@ -46,6 +46,7 @@ public final class SibionicsCGMState: ObservableObject {
     public var accountID: String? { manager?.accountID }
     public var generation: SibionicsSensorGeneration { managerState.generation }
     public var transmitterBatteryLevel: SibionicsTransmitterBattery? { manager?.transmitterBatteryLevel }
+    public var transmitterBatteryLow: Bool { manager?.transmitterBatteryLow ?? false }
 
     public func setGeneration(_ generation: SibionicsSensorGeneration) {
         manager?.setGeneration(generation)
@@ -98,9 +99,9 @@ public final class SibionicsCGMState: ObservableObject {
         refreshDerived()
     }
 
-    public func discover() async throws -> [SibionicsBLECentral.DiscoveredSensor] {
+    public func discover(codeSuffix: String? = nil) async throws -> [SibionicsBLECentral.DiscoveredSensor] {
         guard let manager else { return [] }
-        return try await manager.discoverSensors()
+        return try await manager.discoverSensors(codeSuffix: codeSuffix)
     }
 
     /// Stops reading and forgets the pairing, but leaves the CGM installed. The
@@ -114,8 +115,16 @@ public final class SibionicsCGMState: ObservableObject {
     /// entry goes away, so this is the destructive one.
     public func deleteCGM() {
         guard let manager else { return }
-        Task { await manager.delete() }
+        Task { @MainActor in
+            await manager.delete()
+            onDeleted?()
+        }
     }
+
+    /// Set by the UI controller: closes the settings sheet once the CGM is
+    /// gone, as G7SensorKit does. Without it the sheet stayed open on a
+    /// manager Trio no longer has ("No CGM").
+    public var onDeleted: (@MainActor () -> Void)?
 
     public func logFiles() -> [URL] { SibionicsLogger.logFiles() }
 }

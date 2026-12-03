@@ -301,6 +301,7 @@ struct SibionicsSettingsView: View {
                     Text("-").foregroundColor(.secondary)
                 }
             }
+            if model.transmitterBatteryLow { batteryLowRow }
             SibionicsSensorIdentityRows(
                 model: model.sensorModel,
                 sensorID: model.mac,
@@ -311,6 +312,30 @@ struct SibionicsSettingsView: View {
         } header: {
             Text("Transmitter")
         }
+    }
+
+    /// Shown while the transmitter's battery has held low, as G6SensorKit
+    /// does for its transmitter: not dismissible, since only a new battery
+    /// fixes it.
+    private var batteryLowRow: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "battery.0percent")
+                .font(.title2)
+                .foregroundStyle(.red)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Transmitter battery low", comment: "Settings warning title: the transmitter battery is low")
+                    .font(.subheadline.weight(.semibold))
+                Text(
+                    "Readings may be missing or arrive late, and stop when the battery runs out. Replace the transmitter battery soon, and check your glucose with a fingerstick meter if readings stop.",
+                    comment: "Settings warning body: the transmitter battery is low"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 4)
+        .listRowBackground(Color.red.opacity(0.12))
     }
 
     /// Unheaded, as in G7SensorKit: the sensor before this one, a page apart.

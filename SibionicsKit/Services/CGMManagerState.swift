@@ -17,6 +17,17 @@ public struct CGMManagerState: RawRepresentable, Equatable {
     public var latestSample: GlucoseSample?
     public var recentSamples: [GlucoseSample] = []
     public static let recentSamplesPersistenceCap = 12
+    /// Indices of the readings handed to Trio, newest last, for a day. A
+    /// GS1-ECO2's backfill can resend readings older than the 12 kept in
+    /// `recentSamples`; on 2026-12-03 11:37 four were forwarded twice that way.
+    public var forwardedSequences: [UInt16] = []
+    public static let forwardedSequencesCap = 288
+
+    /// The transmitter whose battery last held low for an hour
+    /// (`SibionicsTransmitterBattery.sustained`). Kept across launches, since
+    /// the battery reads are not, and tied to the transmitter, so a new one
+    /// does not inherit the warning. Cleared by an hour of reads above the cut.
+    public var lowBatteryTransmitter: UUID?
 
     public var sensorFault: SibionicsSensorFault.Kind?
     /// The sensor refused the account id. Kept across restarts so the app does
@@ -50,7 +61,17 @@ public struct CGMManagerState: RawRepresentable, Equatable {
         lastIngestedSequence = nil
         latestSample = nil
         recentSamples = []
+        forwardedSequences = []
         sensorFault = nil
+    }
+
+    /// Notes a reading as handed to Trio.
+    public mutating func noteForwarded(_ sequence: UInt16) {
+        guard !forwardedSequences.contains(sequence) else { return }
+        forwardedSequences.append(sequence)
+        if forwardedSequences.count > Self.forwardedSequencesCap {
+            forwardedSequences.removeFirst(forwardedSequences.count - Self.forwardedSequencesCap)
+        }
     }
 
     public init() {}
@@ -70,6 +91,10 @@ public struct CGMManagerState: RawRepresentable, Equatable {
         if let recentRaw = rawValue["recentSamples"] as? [[String: Any]] {
             recentSamples = recentRaw.compactMap(GlucoseSample.init(rawValue:))
         }
+        if let forwarded = rawValue["forwardedSequences"] as? [Int] {
+            forwardedSequences = forwarded.map { UInt16(clamping: $0) }
+        }
+        lowBatteryTransmitter = (rawValue["lowBatteryTransmitter"] as? String).flatMap(UUID.init(uuidString:))
         switch rawValue["sensorFault"] as? String {
         case "implausible": sensorFault = .signalImplausible
         case "sensorReported": sensorFault = .sensorReported
@@ -100,6 +125,10 @@ public struct CGMManagerState: RawRepresentable, Equatable {
         if !recentSamples.isEmpty {
             raw["recentSamples"] = recentSamples.prefix(Self.recentSamplesPersistenceCap).map(\.rawValue)
         }
+        if !forwardedSequences.isEmpty {
+            raw["forwardedSequences"] = forwardedSequences.map { Int($0) }
+        }
+        raw["lowBatteryTransmitter"] = lowBatteryTransmitter?.uuidString
         switch sensorFault {
         case .signalImplausible: raw["sensorFault"] = "implausible"
         case .sensorReported: raw["sensorFault"] = "sensorReported"

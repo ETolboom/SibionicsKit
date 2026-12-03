@@ -16,6 +16,28 @@ final class SibionicsSensorGenerationTests: XCTestCase {
         }
     }
 
+    func testTheTypedCodeIsNormalised() {
+        XCTAssertEqual(SibionicsSensorGeneration.normalizedEco2CodeSuffix("mzr1"), "MZR1")
+        XCTAssertEqual(SibionicsSensorGeneration.normalizedEco2CodeSuffix(" m-z r1x"), "MZR1")
+        XCTAssertEqual(SibionicsSensorGeneration.normalizedEco2CodeSuffix("é9"), "9")
+    }
+
+    func testACodeSuffixIsThreeCapitalsAndADigit() {
+        XCTAssertTrue(SibionicsSensorGeneration.isValidEco2CodeSuffix("MZR1"))
+        for code in ["MZR", "MZR12", "MZRA", "1ZR1", "mzr1", ""] {
+            XCTAssertFalse(SibionicsSensorGeneration.isValidEco2CodeSuffix(code), code)
+        }
+    }
+
+    func testOnlyTheTransmitterWithTheCodeMatches() {
+        XCTAssertTrue(SibionicsSensorGeneration.eco2(advertisedName: "P12345MZR1", matchesCodeSuffix: "MZR1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P12345MZR2", matchesCodeSuffix: "MZR1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P12345ABC6", matchesCodeSuffix: "MZR1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "GS3*-MZR1", matchesCodeSuffix: "MZR1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: nil, matchesCodeSuffix: "MZR1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P12345MZR1", matchesCodeSuffix: "ZR1"))
+    }
+
     func testTheEco2AuthKeyIsSixteenBytes() {
         XCTAssertEqual(SibionicsSensorGeneration.eco2AuthKey.count, 16)
     }

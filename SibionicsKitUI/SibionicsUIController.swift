@@ -37,6 +37,11 @@ final class SibionicsUIController: UINavigationController, CGMManagerOnboarding,
         super.viewDidLoad()
         navigationBar.prefersLargeTitles = true
         let model = SibionicsCGMState(manager: cgmManager)
+        model.onDeleted = { [weak self] in
+            guard let self else { return }
+            self.completionDelegate?.completionNotifyingDidComplete(self)
+            self.dismiss(animated: true)
+        }
         self.model = model
 
         let needsOnboarding = isInitialSetup && cgmManager.state.mac == nil

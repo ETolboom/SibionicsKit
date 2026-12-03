@@ -36,10 +36,19 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
 
     /// The GS1 Eco transmitter's battery, percent, and when it was last read.
     public internal(set) var transmitterBatteryPercent: Int? { didSet { notifyStateObservers() } }
-    /// High or Low, as the settings row shows it: Low only after an hour of low
-    /// reads (`SibionicsTransmitterBattery.shown`). `nil` before the first read.
+    /// High or Low, as the settings row shows it: Low once the level has held
+    /// low for an hour, and until it holds above the cut for an hour
+    /// (`CGMManagerState.lowBatteryTransmitter`). `nil` before the first read.
     public var transmitterBatteryLevel: SibionicsTransmitterBattery? {
-        SibionicsTransmitterBattery.shown(batteryReads)
+        if transmitterBatteryLow { return .low }
+        return batteryReads.isEmpty ? nil : .high
+    }
+
+    /// The paired transmitter's battery is low: the settings warning and the
+    /// home screen's "Transmitter Low". Survives a relaunch, unlike the reads.
+    public var transmitterBatteryLow: Bool {
+        guard state.generation == .eco2, let low = state.lowBatteryTransmitter else { return false }
+        return low == state.peripheralID
     }
     var batteryReadAt: Date?
     /// The last two hours of battery reads, for the alert's sustained level
