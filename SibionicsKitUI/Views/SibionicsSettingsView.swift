@@ -55,6 +55,8 @@ struct SibionicsSettingsView: View {
             switch action {
             case .endSensor:
                 Button("End Sensor", role: .destructive) { model.endSensor() }
+            case .forgetTransmitter:
+                Button("Forget Transmitter", role: .destructive) { model.endSensor() }
             case .deleteCGM:
                 Button("Delete CGM", role: .destructive) { model.deleteCGM() }
             }
@@ -434,6 +436,17 @@ struct SibionicsSettingsView: View {
             // ever present, so there is never a dead action to tap.
             if model.mac == nil {
                 Button("Pair Sensor") { onPairSensor?() }
+            } else if model.generation == .eco2 {
+                // A GS1 Eco's sensor is the disposable part on a reusable
+                // transmitter, and the pairing is with the transmitter: a new
+                // sensor on it is taken over without a tap
+                // (`startNewEco2Session`). "End Sensor" here unpaired the
+                // transmitter, which is the one thing a sensor change must not do.
+                Button(role: .destructive) {
+                    pendingAction = .forgetTransmitter
+                } label: {
+                    Text("Forget Transmitter").foregroundColor(guidanceColors.critical)
+                }
             } else {
                 Button(role: .destructive) {
                     pendingAction = .endSensor
@@ -448,6 +461,12 @@ struct SibionicsSettingsView: View {
             .disabled(model.logFiles().isEmpty)
         } header: {
             Text("Manage")
+        } footer: {
+            if model.mac != nil, model.generation == .eco2 {
+                Text(
+                    "To change the sensor, snap the new one onto this transmitter. Trio takes it over by itself: there is nothing to tap here."
+                )
+            }
         }
     }
 
@@ -469,6 +488,7 @@ struct SibionicsSettingsView: View {
     /// same list fight over presentation.
     private enum ManagementAction: Int, Identifiable {
         case endSensor
+        case forgetTransmitter
         case deleteCGM
 
         var id: Int { rawValue }
@@ -476,6 +496,7 @@ struct SibionicsSettingsView: View {
         var title: String {
             switch self {
             case .endSensor: return String(localized: "End this sensor?")
+            case .forgetTransmitter: return String(localized: "Forget this transmitter?")
             case .deleteCGM: return String(localized: "Delete this CGM?")
             }
         }
@@ -485,6 +506,10 @@ struct SibionicsSettingsView: View {
             case .endSensor:
                 return String(
                     localized: "This stops reading and forgets the pairing. It does not deactivate the sensor; the sensor's own wear continues."
+                )
+            case .forgetTransmitter:
+                return String(
+                    localized: "Trio stops reading this transmitter and forgets the pairing; to use it again, pair it by its code. You do not need this to change the sensor: snap the new sensor onto this transmitter and Trio takes it over by itself."
                 )
             case .deleteCGM:
                 return String(

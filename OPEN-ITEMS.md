@@ -50,7 +50,11 @@ is left is evidence, not code, except where marked.
    on the same transmitter, a battery change and the low-battery warning (item
    11; the first wear's battery read 49–80 % throughout and never came near the
    cut), a relaunch where a new sensor's ordinals restart below the stored
-   watermark.
+   watermark. The next pack swap covers the first, the battery change and the
+   relaunch: runbook in research `RUNBOOK-eco2-pack-swap.md`. On a GS1 Eco the
+   settings row is now **Forget Transmitter**, not *End Sensor*: it unpairs the
+   transmitter, which a sensor change must not do. A footer says a new sensor
+   is taken over without a tap.
 4. **The vendor key** is one account's (item 1). A second account that is
    refused shows `.keyRejected`; the key then becomes a setting.
 5. **The derived trend arrow** has not been compared with the OEM app's.
@@ -145,6 +149,29 @@ the end of wear, and the engine refuses every record past it.
    was retracted 3 s later, because the alert ticker does not run while the app is
    suspended. The fix is a local notification scheduled ahead (last reading + the
    signal-loss delay, moved with every reading), so it fires without the app.
+
+**After the end (15 Dec 12:50):** an End, a battery pull with the same used
+battery, and a fresh pairing (research §12, "After the end").
+
+5. **The engine's watermark survived the End. Fixed in code (engine
+   `6c2893a`).** The fresh pairing asked from 20161, not 1. A watermark stored
+   without its clock (store version 1) makes every ordinal at or below it a
+   replay, so the next pack would have been refused for its whole wear. The
+   store now keeps the clock (version 2), and a version 1 watermark learns it
+   from the old pack's stream. Why the End did not erase it is unknown: `Unpair`
+   does erase in a bench test, and the End's log was wiped.
+6. **No `sensorExpired` after a fresh pairing on an expired GS1 Eco. Open,
+   small.** The pairing stores no start time (none is reported, and `.expired`
+   carries none), so the lifecycle does not know the pack is expired. One way:
+   derive the start from a record's ordinal and clock, as the engine's monitor
+   does, and report it with `.expired` too.
+7. **An "End Sensor" for the GS1 Eco that keeps the transmitter. Open,
+   to decide.** "Forget Transmitter" unpairs it. Ending only the pack (file it
+   under Previous Sensor, keep the pairing) needs care. With the watermark
+   wiped, a re-pair sweeps from ordinal 1, and the old pack's history (ordinals
+   60–20160) would be published again. Since `6c2893a` a kept watermark cannot
+   block a new pack, so the button should keep the watermark and end the session
+   on the kit side only.
 
 ## Onboarding (2026-12-03)
 
