@@ -47,6 +47,16 @@ public final class SibionicsCGMState: ObservableObject {
     public var generation: SibionicsSensorGeneration { managerState.generation }
     public var transmitterBatteryLevel: SibionicsTransmitterBattery? { manager?.transmitterBatteryLevel }
     public var transmitterBatteryLow: Bool { manager?.transmitterBatteryLow ?? false }
+    /// GS1 Eco: the transmitter has no session; nothing is recorded until one
+    /// is started.
+    public var noSession: Bool { managerState.noSession }
+
+    /// GS1 Eco: ends the transmitter's session (if one runs) and starts a new
+    /// one now (`SibionicsCGMManager.startNewSensor`).
+    public func startNewSensor() async throws {
+        defer { refreshDerived() }
+        try await manager?.startNewSensor()
+    }
 
     public func setGeneration(_ generation: SibionicsSensorGeneration) {
         manager?.setGeneration(generation)

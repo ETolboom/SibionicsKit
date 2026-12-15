@@ -40,6 +40,10 @@ public struct CGMManagerState: RawRepresentable, Equatable {
     /// or a pairing succeeds.
     public var accountRefused = false
     public var sensorNeedsReplacement: Bool { sensorFault != nil }
+    /// GS1 Eco: the transmitter said no session runs (`F0 02` = `ff`, reported
+    /// as `NotRunning`). Nothing is recorded until "Start New Sensor" starts
+    /// one (`GS1-ECO2-protocol.md` §13). Cleared by any reading.
+    public var noSession = false
 
     /// Warmup and wear. Assumed defaults until confirmed on hardware; the user
     /// can override them in Settings, and they only ever gate *forwarding*.
@@ -107,6 +111,7 @@ public struct CGMManagerState: RawRepresentable, Equatable {
         default: break
         }
         accountRefused = rawValue["accountRefused"] as? Bool ?? false
+        noSession = rawValue["noSession"] as? Bool ?? false
         warmup = rawValue["warmup"] as? Double ?? SibionicsDeviceInfo.defaultWarmup
         activeDuration = rawValue["activeDuration"] as? Double ?? SibionicsDeviceInfo.defaultActiveDuration
         if let key = rawValue["registrationKey"] as? Data, key.count == 16 {
@@ -144,6 +149,7 @@ public struct CGMManagerState: RawRepresentable, Equatable {
         case nil: break
         }
         if accountRefused { raw["accountRefused"] = true }
+        if noSession { raw["noSession"] = true }
         return raw
     }
 

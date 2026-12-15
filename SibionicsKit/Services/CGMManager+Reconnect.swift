@@ -71,6 +71,13 @@ extension SibionicsCGMManager {
                     switch outcome {
                     case .completed:
                         self.linkUp()
+                    case .refused(.notRunning):
+                        // Authenticated, but no session on the transmitter:
+                        // nothing to backfill until one is started.
+                        self.linkUp()
+                        self.noteSession(running: false)
+                        self.logger.debug("reconnect: no session on the transmitter")
+                        return
                     case .refused(.notPaired):
                         try await self.pair(
                             peripheralID: peripheralID, expectedSerial: nil,
@@ -99,6 +106,7 @@ extension SibionicsCGMManager {
     }
 
     @MainActor func handleLinkLost() {
+        linkDrops += 1
         engineConnected = false
         connectedAt = nil
         flushPendingBackfill()

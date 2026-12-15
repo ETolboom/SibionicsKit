@@ -1830,6 +1830,17 @@ public enum FfiCommand: Equatable, Hashable {
     case unpair
     case readReadings(after: UInt32
     )
+    /**
+     * GS1-ECO2: start a session on the transmitter (`0x07 <now>`). Refused
+     * `Busy` while one runs. GS3: `Unsupported`.
+     */
+    case startSensor
+    /**
+     * GS1-ECO2: end the transmitter's session for good (`0x10`); it takes
+     * effect once the link drops. `NotRunning` when none runs. GS3:
+     * `Unsupported`.
+     */
+    case stopSensor
 
 
 
@@ -1861,6 +1872,10 @@ public struct FfiConverterTypeFfiCommand: FfiConverterRustBuffer {
         case 4: return .readReadings(after: try FfiConverterUInt32.read(from: &buf)
         )
         
+        case 5: return .startSensor
+        
+        case 6: return .stopSensor
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1889,6 +1904,14 @@ public struct FfiConverterTypeFfiCommand: FfiConverterRustBuffer {
             writeInt(&buf, Int32(4))
             FfiConverterUInt32.write(after, into: &buf)
             
+        
+        case .startSensor:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .stopSensor:
+            writeInt(&buf, Int32(6))
+        
         }
     }
 }

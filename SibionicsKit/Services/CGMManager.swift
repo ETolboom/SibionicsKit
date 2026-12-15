@@ -91,6 +91,9 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
     /// loop stays out: its `Status` would log in with the old session and hide
     /// a refusal of the new id.
     var credentialPairings = 0
+    /// Counts link losses, so a session change can wait for the drop that
+    /// makes a `0x10` take effect.
+    var linkDrops = 0
     /// For the signal-loss grace after launch (`SibionicsAlertEvaluator.launchGrace`).
     let launchedAt = Date()
     private(set) var isDeleted = false
@@ -210,7 +213,7 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
 
     public var cgmManagerStatus: CGMManagerStatus {
         CGMManagerStatus(
-            hasValidSensorSession: state.mac != nil && !state.sensorNeedsReplacement,
+            hasValidSensorSession: state.mac != nil && !state.sensorNeedsReplacement && !state.noSession,
             inSensorWarmup: inSensorWarmup,
             isInoperable: isInoperable,
             lastCommunicationDate: state.latestReadingTimestamp,

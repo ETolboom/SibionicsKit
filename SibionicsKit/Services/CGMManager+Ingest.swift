@@ -45,6 +45,7 @@ extension SibionicsCGMManager {
 
     @MainActor func ingest(_ reading: FfiReading) {
         let sequence = UInt16(clamping: reading.sequence)
+        if state.noSession { noteSession(running: true) }
         let watermarkBefore = state.lastIngestedSequence
         // Every index counts toward the watermark, including the four in five
         // that carry no value (`0xFF01`), so they are not asked for again.
@@ -186,6 +187,9 @@ extension SibionicsCGMManager {
                 let outcome = try await self.run(.readReadings(after: UInt32(after)))
                 guard case let .completed(.readings(readings)) = outcome else {
                     self.logger.debug("backfill: \(Self.describe(outcome))")
+                    if case .refused(.notRunning) = outcome {
+                        self.noteSession(running: false)
+                    }
                     return
                 }
                 // A GS1-ECO2 engine already sent every record of the batch as

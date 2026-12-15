@@ -24,6 +24,9 @@ struct SibionicsSettingsView: View {
     var onShowSample: ((GlucoseSample) -> Void)?
 
     @State private var pendingAction: ManagementAction?
+    /// "Start New Sensor" is running, and what went wrong if it failed.
+    @State private var startingSensor = false
+    @State private var startSensorError: String?
     @State private var shareURLs: [URL] = []
     @State private var showNFCDump = false
 
@@ -57,6 +60,8 @@ struct SibionicsSettingsView: View {
                 Button("End Sensor", role: .destructive) { model.endSensor() }
             case .forgetTransmitter:
                 Button("Forget Transmitter", role: .destructive) { model.endSensor() }
+            case .startNewSensor:
+                Button("Start") { startNewSensor() }
             case .deleteCGM:
                 Button("Delete CGM", role: .destructive) { model.deleteCGM() }
             }
@@ -437,6 +442,21 @@ struct SibionicsSettingsView: View {
             if model.mac == nil {
                 Button("Pair Sensor") { onPairSensor?() }
             } else if model.generation == .eco2 {
+                Button {
+                    pendingAction = .startNewSensor
+                } label: {
+                    HStack {
+                        Text("Start New Sensor")
+                        Spacer()
+                        if startingSensor { ProgressView() }
+                    }
+                }
+                .disabled(startingSensor)
+                if let startSensorError {
+                    Text(startSensorError)
+                        .font(.footnote)
+                        .foregroundColor(guidanceColors.critical)
+                }
                 // A GS1 Eco's sensor is the disposable part on a reusable
                 // transmitter, and the pairing is with the transmitter: a new
                 // sensor on it is taken over without a tap
@@ -463,9 +483,11 @@ struct SibionicsSettingsView: View {
             Text("Manage")
         } footer: {
             if model.mac != nil, model.generation == .eco2 {
-                Text(
-                    "To change the sensor, snap the new one onto this transmitter. Trio takes it over by itself: there is nothing to tap here."
-                )
+                if model.noSession {
+                    Text("The transmitter has no sensor session. Apply a new sensor, snap the transmitter on, then tap Start New Sensor.")
+                } else {
+                    Text("To change the sensor, apply the new one and snap the transmitter onto it, then tap Start New Sensor. Forget Transmitter is only for moving to a different transmitter.")
+                }
             }
         }
     }
@@ -482,6 +504,19 @@ struct SibionicsSettingsView: View {
         }
     }
 
+    private func startNewSensor() {
+        startingSensor = true
+        startSensorError = nil
+        Task { @MainActor in
+            defer { startingSensor = false }
+            do {
+                try await model.startNewSensor()
+            } catch {
+                startSensorError = String(describing: error)
+            }
+        }
+    }
+
     // MARK: - Management
 
     /// One dialog for both destructive actions: two `confirmationDialog`s on the
@@ -489,6 +524,7 @@ struct SibionicsSettingsView: View {
     private enum ManagementAction: Int, Identifiable {
         case endSensor
         case forgetTransmitter
+        case startNewSensor
         case deleteCGM
 
         var id: Int { rawValue }
@@ -497,6 +533,7 @@ struct SibionicsSettingsView: View {
             switch self {
             case .endSensor: return String(localized: "End this sensor?")
             case .forgetTransmitter: return String(localized: "Forget this transmitter?")
+            case .startNewSensor: return String(localized: "Start a new sensor?")
             case .deleteCGM: return String(localized: "Delete this CGM?")
             }
         }
@@ -509,7 +546,11 @@ struct SibionicsSettingsView: View {
                 )
             case .forgetTransmitter:
                 return String(
-                    localized: "Trio stops reading this transmitter and forgets the pairing; to use it again, pair it by its code. You do not need this to change the sensor: snap the new sensor onto this transmitter and Trio takes it over by itself."
+                    localized: "Trio stops reading this transmitter and forgets the pairing; to use it again, pair it by its code. You do not need this to change the sensor: use Start New Sensor."
+                )
+            case .startNewSensor:
+                return String(
+                    localized: "First: 1. put a new battery in the transmitter, 2. apply the new sensor, 3. snap the transmitter onto it (you should hear a click). The transmitter cannot tell whether a sensor is attached. Starting ends the current session on the transmitter for good, then starts a new one with a 60-minute warm-up."
                 )
             case .deleteCGM:
                 return String(

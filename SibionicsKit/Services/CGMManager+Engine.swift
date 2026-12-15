@@ -60,6 +60,8 @@ extension SibionicsCGMManager {
                 + "start \(start))"
         case .unpair: return "unpair"
         case let .readReadings(after): return "read readings after \(after)"
+        case .startSensor: return "start sensor (0x07)"
+        case .stopSensor: return "stop sensor (0x10)"
         }
     }
 
