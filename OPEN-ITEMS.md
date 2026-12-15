@@ -165,8 +165,10 @@ battery, and a fresh pairing (research §12, "After the end").
    carries none), so the lifecycle does not know the pack is expired. One way:
    derive the start from a record's ordinal and clock, as the engine's monitor
    does, and report it with `.expired` too.
-7. **An "End Sensor" for the GS1 Eco that keeps the transmitter. Open,
-   to decide.** "Forget Transmitter" unpairs it. Ending only the pack (file it
+7. **End and start a GS1 Eco session from Trio** (`0x10`, `0x07 <time>`;
+   research §13). This replaces the "End Sensor keeps the transmitter" idea
+   below: ending the pack *is* `0x10` on the transmitter. Open, to build.
+   Earlier note: **An "End Sensor" for the GS1 Eco that keeps the transmitter.** "Forget Transmitter" unpairs it. Ending only the pack (file it
    under Previous Sensor, keep the pairing) needs care. With the watermark
    wiped, a re-pair sweeps from ordinal 1, and the old pack's history (ordinals
    60–20160) would be published again. Since `6c2893a` a kept watermark cannot
@@ -204,12 +206,15 @@ characters typed.
 **Starting:** two different events (`sibionics-research` `GS1-ECO2-protocol.md`
 §7d, §7e).
 
-* **A new sensor pack on a known transmitter** sends no command at all: the
-  2026-12-01 pack swap has no `0x05` and no `0x06` in its capture; the ordinal
-  simply restarts (405 → 257 in that capture, from the new pack's own start).
-  The cloud `sensor/bind/v2` only marks the pack used. So Trio can take over a
-  new pack without the OEM app, through the kit's new-session check (an
-  activation time that moves by more than 10 minutes). Untested in Trio.
+* **A new sensor pack on a known transmitter** needs two commands, and Trio
+  sends neither (**corrected 2026-12-15**, research §13). The official app ends the
+  old session with `0x10` (stop) and starts the new one with `0x07 <unix time>`.
+  `0x07` answers `01 00` when it starts a session and `00 04` while one runs.
+  The transmitter, not the pack, owns the session: it does not end at 14 days,
+  start on a new pack, or reset on a battery pull. The kit's new-session check
+  only takes over a session someone else started. Until Trio can end and start
+  sessions, a pack swap goes through the official app's "Replace Sensor".
+  The cloud `sensor/bind/v2` only marks the pack used.
 * **A brand-new transmitter's first activation** is a `0x05` exchange of four
   frames, seen once (`eco2-to-confirm.md` item 3): one sample, no valid
   checksum, a 12-byte payload of unknown meaning. Trio does not send it. Whether
