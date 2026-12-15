@@ -16,8 +16,13 @@ extension SibionicsCGMManager {
     static let eco2ResumeOverlap: UInt16 = 5
 
     /// The ordinal a reconnect backfills after.
+    ///
+    /// A GS1-ECO2 with no watermark (a fresh pairing, or a session still in
+    /// warm-up) asks after 0 rather than nothing: the read is also how the
+    /// engine's "no session" (`NotRunning`) reaches the kit. Without it a fresh
+    /// pairing on a transmitter with no session never said so (2026-12-15 13:31).
     func resumePoint(after watermark: UInt16?) -> UInt16? {
-        guard let watermark else { return nil }
+        guard let watermark else { return state.generation == .eco2 ? 0 : nil }
         guard state.generation == .eco2 else { return watermark }
         // Ordinals before the warm-up end are refused anyway; 0 asks from 1.
         return watermark > Self.eco2ResumeOverlap ? watermark - Self.eco2ResumeOverlap : 0
