@@ -30,42 +30,53 @@ The kit is feature-complete for both models as far as a user sees it:
 onboarding, pairing, readings, backfill, alerts, battery, trend, settings. What
 is left is evidence, not code, except where marked.
 
-**GS1 Eco**, in order of weight:
+**GS1 Eco** (state 2026-12-15, after the first full wear and the first pack
+started from Trio):
 
-1. **Accuracy** (`eco2-to-confirm.md` item 4). Trio forwards the wire value; it
-   was 1.0 mmol/L or more from the OEM screen on 130 of 561 readings, and both
-   read proportionally low against a G7 (slope 0.82). Over the whole 14-day
-   wear the OEM screen drifted further below the wire: −0.2 mmol/L on days
-   2–3, −1.1 to −1.65 on days 10–15, and 1,959 of 4,020 readings differed by
-   1.0 or more (research §12). Which of the two is closer is open without a G7
-   or fingerstick series for the second week. Settled only by a same-site
-   fingerstick series. Until then, not safe to dose from.
-2. **Starting a brand-new transmitter** (below, *Finding and starting a
-   transmitter*). Its first activation (`0x05`) is unimplemented, so a new
-   transmitter is started with the official app once. Needs a second, unused
-   transmitter and a capture of its first activation. A new sensor on a
-   transmitter Trio already knows needs no command, but is untested in Trio.
-3. **Hardware paths still untested in Trio:** Bluetooth off/on and out of
-   range (backfill works on relaunch; `ecoprobe` can force a gap), a new sensor
-   on the same transmitter, a battery change and the low-battery warning (item
-   11; the first wear's battery read 49–80 % throughout and never came near the
-   cut), a relaunch where a new sensor's ordinals restart below the stored
-   watermark. The next pack swap covers the first, the battery change and the
-   relaunch: runbook in research `RUNBOOK-eco2-pack-swap.md`. On a GS1 Eco the
-   settings row is now **Forget Transmitter**, not *End Sensor*: it unpairs the
-   transmitter, which a sensor change must not do. A footer says a new sensor
-   is taken over without a tap.
-4. **The vendor key** is one account's (item 1). A second account that is
-   refused shows `.keyRejected`; the key then becomes a setting.
-5. **The derived trend arrow** has not been compared with the OEM app's.
-6. **Small, code:** the engine reports a `00 03` reply to a read of a record
-   that does not exist yet as `notPaired` (item 13); harmless, misleading in
-   the log. A pairing from scratch (CGM deleted and added again) starts at the
-   newest record and does not fetch the sensor's earlier ones; decide whether a
-   first pairing should backfill.
-7. **The first full wear's four bugs** (below, *The first full wear*): three
-   fixed in code and waiting for a wear on the new build; signal loss while
-   suspended still open.
+1. **Hardware paths still to see in Trio:**
+   * **End Sensor on a running session.** The first Pair New Sensor (15 Dec
+     13:35) found no session, so it skipped the `0x10`. Ending a live session
+     from Trio has only been done with `ecoprobe --stop`.
+   * **The low-battery warning.** The second pack runs on the first pack's
+     battery, on purpose, to reach the cut.
+   * **Bluetooth off and out of range.** Backfill works after a relaunch.
+     `ecoprobe` can force a gap.
+   * **A battery change partway through a wear** (item 11). A pull on an expired
+     pack kept the counter and the history.
+   * **A whole wear on the 15 Dec fixes**: the lost ordinal on relaunch, the
+     identity-read spin, the expiry alert on relaunch, and the watermark clock.
+2. **A brand-new transmitter** (below, *Finding and starting a transmitter*).
+   `0x07` starts its first session, which the first activation capture shows
+   at 238 s. The `0x05` exchange that follows at 872 s is still unexplained,
+   and Trio does not send it. Needs a second, unused transmitter.
+3. **The vendor key** is one account's (item 1). A second account that is
+   refused shows `.keyRejected`, and the key then becomes a setting.
+4. **The derived trend arrow** has not been compared with the OEM app's.
+5. **Small, code:** after a fresh pairing on an already expired pack, no
+   `sensorExpired`. The pairing stores no start time, and `.expired` carries
+   none.
+
+**GS1 Eco, known limitations (documented, not blockers):**
+
+* **Accuracy is the sensor's.** Trio forwards the wire value. Over the first
+  wear it drifted away from the OEM screen: −0.2 mmol/L on days 2–3, and −1.1
+  to −1.65 on days 10–15 (research §12). Against a G7 in the first days, both
+  read low (slope 0.82). For some users this is the only sensor available.
+  They should know these numbers, check with a fingerstick when readings and
+  symptoms disagree, and decide for themselves whether to dose from it.
+* **No signal-loss alert while iOS has suspended the app.** Nothing keeps the
+  app awake, so the alert fires when the app next runs (13 Dec: a 32-minute
+  dropout, announced at the reconnect).
+* **The transmitter cannot tell whether a sensor is attached.** `0x07` starts a
+  session on nothing, and nothing flags it. Readings below 1.0 mmol/L (the
+  empty-sensor floor, 0.1) are marked implausible by the engine and never
+  forwarded. The status then says to check that the transmitter is snapped on.
+
+**Done on 2026-12-15:** End Sensor (`0x10`) and Pair New Sensor (`0x07`) in
+the Sensor section, with Pair New Sensor in bold once a sensor has ended,
+expired or failed (as G7SensorKit PR #141). Also: the transmitter's session
+state on every connect, the empty-sensor plausibility check, and the Transmitter
+section (Model, ID, Firmware, Battery, Replace Transmitter).
 
 **GS3:**
 
@@ -166,8 +177,9 @@ battery, and a fresh pairing (research §12, "After the end").
    derive the start from a record's ordinal and clock, as the engine's monitor
    does, and report it with `.expired` too.
 7. **End and start a GS1 Eco session from Trio** (`0x10`, `0x07 <time>`;
-   research §13). This replaces the "End Sensor keeps the transmitter" idea
-   below: ending the pack *is* `0x10` on the transmitter. Open, to build.
+   research §13). **Built 2026-12-15:** End Sensor and Pair New Sensor. The
+   first new pack was started from Trio at 13:35. The earlier idea below is
+   superseded.
    Earlier note: **An "End Sensor" for the GS1 Eco that keeps the transmitter.** "Forget Transmitter" unpairs it. Ending only the pack (file it
    under Previous Sensor, keep the pairing) needs care. With the watermark
    wiped, a re-pair sweeps from ordinal 1, and the old pack's history (ordinals
@@ -211,9 +223,10 @@ characters typed.
   old session with `0x10` (stop) and starts the new one with `0x07 <unix time>`.
   `0x07` answers `01 00` when it starts a session and `00 04` while one runs.
   The transmitter, not the pack, owns the session: it does not end at 14 days,
-  start on a new pack, or reset on a battery pull. The kit's new-session check
-  only takes over a session someone else started. Until Trio can end and start
-  sessions, a pack swap goes through the official app's "Replace Sensor".
+  start on a new pack, or reset on a battery pull. Trio does both since
+  2026-12-15: **End Sensor** sends `0x10`, and **Pair New Sensor** sends `0x10`
+  if a session runs, then `0x07 <now>`. The kit's new-session check still takes
+  over a session the official app started.
   The cloud `sensor/bind/v2` only marks the pack used.
 * **A brand-new transmitter's first activation** is a `0x05` exchange of four
   frames, seen once (`eco2-to-confirm.md` item 3): one sample, no valid

@@ -94,6 +94,8 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
     /// Counts link losses, so a session change can wait for the drop that
     /// makes a `0x10` take effect.
     var linkDrops = 0
+    /// GS1 Eco history records older than `historyHorizon` dropped since launch.
+    var olderHistorySkipped = 0
     /// For the signal-loss grace after launch (`SibionicsAlertEvaluator.launchGrace`).
     let launchedAt = Date()
     private(set) var isDeleted = false
@@ -193,7 +195,8 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
 
     public var sensorLifecycle: SibionicsSensorLifecycle {
         SibionicsSensorLifecycle.compute(
-            sensorPaired: state.mac != nil,
+            // A GS1 Eco transmitter with no session has no sensor to speak of.
+            sensorPaired: state.mac != nil && !state.noSession,
             activatedAt: state.activatedAt,
             latestReadingAt: state.latestReadingTimestamp,
             hasLiveMonitor: hasLiveLink,
@@ -349,6 +352,7 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
         }
         blank.sensors.discardActive(reason: reason)
         blank.resetSensorSession()
+        blank.noSession = false
         setState(blank)
     }
 

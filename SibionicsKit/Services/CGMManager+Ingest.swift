@@ -43,6 +43,9 @@ extension SibionicsCGMManager {
         return nil
     }
 
+    /// How far back history is forwarded (GS1 Eco).
+    static let historyHorizon: TimeInterval = 24 * 60 * 60
+
     @MainActor func ingest(_ reading: FfiReading) {
         let sequence = UInt16(clamping: reading.sequence)
         if state.noSession { noteSession(running: true) }
@@ -65,6 +68,18 @@ extension SibionicsCGMManager {
         }
 
         let date = Date(timeIntervalSince1970: TimeInterval(reading.timeMs) / 1000)
+        // History older than a day is not forwarded. Pairing a GS1 Eco
+        // transmitter mid-session sweeps its whole backlog (up to 20,160
+        // records); a day is all Trio uses.
+        if state.generation == .eco2, reading.historical,
+           date < Date().addingTimeInterval(-Self.historyHorizon)
+        {
+            olderHistorySkipped += 1
+            if olderHistorySkipped == 1 || olderHistorySkipped % 1000 == 0 {
+                logger.debug("history older than 24 h not forwarded: \(olderHistorySkipped) so far (seq=\(sequence))")
+            }
+            return
+        }
         let value = Double(mgdl)
         var trend = Self.trend(reading.trend)
         var rate = reading.rateDeciMgdlPerMin.map { Double($0) / 10 }
@@ -110,10 +125,18 @@ extension SibionicsCGMManager {
 
         if let reason = Self.skipReason(quality: reading.quality) {
             if reading.quality & Quality.implausible != 0 {
-                updateStatusDetail(LocalizedString(
-                    "Sensor data looks wrong, readings paused — if this persists, replace the sensor",
-                    comment: "Status: implausible streak"
-                ))
+                // A GS1 Eco flags only the empty-sensor floor (below 1.0 mmol/L,
+                // research §13): no sensor current, most often a sensor that
+                // is not snapped in.
+                updateStatusDetail(state.generation == .eco2
+                    ? LocalizedString(
+                        "No sensor signal, readings paused. Check that the transmitter is snapped onto the sensor.",
+                        comment: "Status: GS1 Eco reading at the empty-sensor floor"
+                    )
+                    : LocalizedString(
+                        "Sensor data looks wrong, readings paused — if this persists, replace the sensor",
+                        comment: "Status: implausible streak"
+                    ))
             }
             if !outsideWear {
                 recordForwardingOutcome(forSequence: sequence, wasForwarded: false, skipReason: reason)

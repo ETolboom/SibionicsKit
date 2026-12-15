@@ -45,6 +45,12 @@ public extension SibionicsCGMManager {
         onStage: @Sendable @escaping (SibionicsPairingStage) -> Void = { _ in }
     ) async throws {
         try await pair(peripheralID: peripheralID, expectedSerial: expectedSerial, knownActivation: nil, onStage: onStage)
+        // A GS1 Eco transmitter brings its session along, if it has one: the
+        // read adopts it (its start comes from the records, history capped at
+        // 24 h), or answers NotRunning, which puts Pair New Sensor up.
+        if state.generation == .eco2 {
+            backfill(after: 0)
+        }
     }
 
     /// `knownActivation` is set when re-pairing a sensor the app already

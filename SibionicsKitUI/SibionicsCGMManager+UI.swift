@@ -59,6 +59,15 @@ extension SibionicsCGMManager: @retroactive CGMManagerUI {
                 )
             }
         }
+        // A GS1 Eco transmitter with no session: the one thing to do, as
+        // G7SensorKit says it for an expired direct-mode sensor.
+        if state.generation == .eco2, state.mac != nil, state.noSession {
+            return SibionicsStatusHighlight(
+                localizedMessage: String(localized: "Pair New\nSensor", comment: "Status highlight: GS1 Eco transmitter has no sensor session"),
+                imageName: "plus.circle",
+                state: .critical
+            )
+        }
         switch sensorLifecycle {
         case .noSensor:
             return nil

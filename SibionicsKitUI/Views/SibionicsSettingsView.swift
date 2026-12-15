@@ -24,9 +24,9 @@ struct SibionicsSettingsView: View {
     var onShowSample: ((GlucoseSample) -> Void)?
 
     @State private var pendingAction: ManagementAction?
-    /// "Start New Sensor" is running, and what went wrong if it failed.
-    @State private var startingSensor = false
-    @State private var startSensorError: String?
+    /// A GS1 Eco session change is running, and what went wrong if it failed.
+    @State private var sessionBusy = false
+    @State private var sessionError: String?
     @State private var shareURLs: [URL] = []
     @State private var showNFCDump = false
 
@@ -34,8 +34,10 @@ struct SibionicsSettingsView: View {
         List {
             sensorStatusSection
             recentReadingsSection
+            // A GS1 Eco's sensor is the transmitter's session: with no
+            // transmitter there is no sensor to show.
+            if model.generation != .eco2 || model.mac != nil { sensorInformationSection }
             if model.generation == .eco2 { transmitterSection }
-            sensorInformationSection
             if model.previousSensor != nil { previousSensorSection }
             if model.generation.usesAccountID { accountSection }
             if debugEnabled, model.generation == .gs3 { registrationKeySection }
@@ -60,7 +62,9 @@ struct SibionicsSettingsView: View {
                 Button("End Sensor", role: .destructive) { model.endSensor() }
             case .forgetTransmitter:
                 Button("Forget Transmitter", role: .destructive) { model.endSensor() }
-            case .startNewSensor:
+            case .endSensorSession:
+                Button("End Sensor", role: .destructive) { endSensorSession() }
+            case .pairNewSensor:
                 Button("Start") { startNewSensor() }
             case .deleteCGM:
                 Button("Delete CGM", role: .destructive) { model.deleteCGM() }
@@ -291,8 +295,48 @@ struct SibionicsSettingsView: View {
                 title: Text("Ends at"),
                 value: model.expirationDate.map { Self.dateTime.string(from: $0) } ?? "-"
             )
+            if model.generation == .eco2, model.mac != nil { eco2SessionRows }
         } header: {
             Text("Sensor")
+        } footer: {
+            if model.generation == .eco2, model.mac != nil, model.noSession {
+                Text("The transmitter has no sensor session. Apply a new sensor, snap the transmitter onto it, then tap Pair New Sensor.")
+            }
+        }
+    }
+
+    /// GS1 Eco: the session lives in the transmitter (research §13). While one
+    /// runs, "End Sensor" ends it for good; once it has ended or expired,
+    /// "Pair New Sensor" starts the next, bold as in G7SensorKit.
+    @ViewBuilder private var eco2SessionRows: some View {
+        if model.needsNewSensor {
+            Button {
+                pendingAction = .pairNewSensor
+            } label: {
+                HStack {
+                    Label("Pair New Sensor", systemImage: "plus.circle.fill")
+                        .font(.headline)
+                    Spacer()
+                    if sessionBusy { ProgressView() }
+                }
+            }
+            .disabled(sessionBusy)
+        } else {
+            Button(role: .destructive) {
+                pendingAction = .endSensorSession
+            } label: {
+                HStack {
+                    Text("End Sensor").foregroundColor(guidanceColors.critical)
+                    Spacer()
+                    if sessionBusy { ProgressView() }
+                }
+            }
+            .disabled(sessionBusy)
+        }
+        if let sessionError {
+            Text(sessionError)
+                .font(.footnote)
+                .foregroundColor(guidanceColors.critical)
         }
     }
 
@@ -300,6 +344,28 @@ struct SibionicsSettingsView: View {
     /// and identity. A GS3 has no separate transmitter.
     @ViewBuilder private var transmitterSection: some View {
         Section {
+            if model.mac == nil {
+                // Pairing a transmitter adopts the session it runs, if any.
+                Button { onPairSensor?() } label: {
+                    Label("Pair New Transmitter", systemImage: "plus.circle.fill")
+                        .font(.headline)
+                }
+            } else {
+                transmitterRows
+            }
+        } header: {
+            Text("Transmitter")
+        }
+    }
+
+    @ViewBuilder private var transmitterRows: some View {
+            SibionicsSensorIdentityRows(
+                model: model.sensorModel,
+                sensorID: model.mac,
+                serial: nil,
+                firmware: model.sensorFirmware,
+                idTitle: "Transmitter ID"
+            )
             HStack {
                 Text("Battery").foregroundColor(.primary)
                 Spacer()
@@ -311,16 +377,14 @@ struct SibionicsSettingsView: View {
                 }
             }
             if model.transmitterBatteryLow { batteryLowRow }
-            SibionicsSensorIdentityRows(
-                model: model.sensorModel,
-                sensorID: model.mac,
-                serial: nil,
-                firmware: model.sensorFirmware,
-                idTitle: "Transmitter ID"
-            )
-        } header: {
-            Text("Transmitter")
-        }
+            // Forgets the transmitter; its session keeps running in it, and
+            // pairing it again adopts that session. No 0x10 here: ending a
+            // session is End Sensor, on purpose.
+            Button(role: .destructive) {
+                pendingAction = .forgetTransmitter
+            } label: {
+                Text("Forget Transmitter").foregroundColor(guidanceColors.critical)
+            }
     }
 
     /// Shown while the transmitter's battery has held low, as G6SensorKit
@@ -439,34 +503,12 @@ struct SibionicsSettingsView: View {
             // The onboarding flow is the pairing UI, and it is otherwise only
             // reachable when no manager exists yet. Only one of the two rows is
             // ever present, so there is never a dead action to tap.
-            if model.mac == nil {
+            if model.generation == .eco2 {
+                // The GS1 Eco's pairing and session actions live in the
+                // Sensor and Transmitter sections above.
+                EmptyView()
+            } else if model.mac == nil {
                 Button("Pair Sensor") { onPairSensor?() }
-            } else if model.generation == .eco2 {
-                Button {
-                    pendingAction = .startNewSensor
-                } label: {
-                    HStack {
-                        Text("Start New Sensor")
-                        Spacer()
-                        if startingSensor { ProgressView() }
-                    }
-                }
-                .disabled(startingSensor)
-                if let startSensorError {
-                    Text(startSensorError)
-                        .font(.footnote)
-                        .foregroundColor(guidanceColors.critical)
-                }
-                // A GS1 Eco's sensor is the disposable part on a reusable
-                // transmitter, and the pairing is with the transmitter: a new
-                // sensor on it is taken over without a tap
-                // (`startNewEco2Session`). "End Sensor" here unpaired the
-                // transmitter, which is the one thing a sensor change must not do.
-                Button(role: .destructive) {
-                    pendingAction = .forgetTransmitter
-                } label: {
-                    Text("Forget Transmitter").foregroundColor(guidanceColors.critical)
-                }
             } else {
                 Button(role: .destructive) {
                     pendingAction = .endSensor
@@ -481,14 +523,6 @@ struct SibionicsSettingsView: View {
             .disabled(model.logFiles().isEmpty)
         } header: {
             Text("Manage")
-        } footer: {
-            if model.mac != nil, model.generation == .eco2 {
-                if model.noSession {
-                    Text("The transmitter has no sensor session. Apply a new sensor, snap the transmitter on, then tap Start New Sensor.")
-                } else {
-                    Text("To change the sensor, apply the new one and snap the transmitter onto it, then tap Start New Sensor. Forget Transmitter is only for moving to a different transmitter.")
-                }
-            }
         }
     }
 
@@ -505,14 +539,22 @@ struct SibionicsSettingsView: View {
     }
 
     private func startNewSensor() {
-        startingSensor = true
-        startSensorError = nil
+        runSessionChange { try await model.startNewSensor() }
+    }
+
+    private func endSensorSession() {
+        runSessionChange { try await model.endSensorSession() }
+    }
+
+    private func runSessionChange(_ change: @escaping @MainActor () async throws -> Void) {
+        sessionBusy = true
+        sessionError = nil
         Task { @MainActor in
-            defer { startingSensor = false }
+            defer { sessionBusy = false }
             do {
-                try await model.startNewSensor()
+                try await change()
             } catch {
-                startSensorError = String(describing: error)
+                sessionError = String(describing: error)
             }
         }
     }
@@ -524,7 +566,8 @@ struct SibionicsSettingsView: View {
     private enum ManagementAction: Int, Identifiable {
         case endSensor
         case forgetTransmitter
-        case startNewSensor
+        case endSensorSession
+        case pairNewSensor
         case deleteCGM
 
         var id: Int { rawValue }
@@ -533,7 +576,8 @@ struct SibionicsSettingsView: View {
             switch self {
             case .endSensor: return String(localized: "End this sensor?")
             case .forgetTransmitter: return String(localized: "Forget this transmitter?")
-            case .startNewSensor: return String(localized: "Start a new sensor?")
+            case .endSensorSession: return String(localized: "End this sensor?")
+            case .pairNewSensor: return String(localized: "Pair a new sensor?")
             case .deleteCGM: return String(localized: "Delete this CGM?")
             }
         }
@@ -546,11 +590,15 @@ struct SibionicsSettingsView: View {
                 )
             case .forgetTransmitter:
                 return String(
-                    localized: "Trio stops reading this transmitter and forgets the pairing; to use it again, pair it by its code. You do not need this to change the sensor: use Start New Sensor."
+                    localized: "Trio stops reading this transmitter and moves the current sensor to Previous Sensor. The sensor's session keeps running in the transmitter: pairing it again picks the session up, with the last 24 hours of readings. To end the session itself, use End Sensor."
                 )
-            case .startNewSensor:
+            case .endSensorSession:
                 return String(
-                    localized: "First: 1. put a new battery in the transmitter, 2. apply the new sensor, 3. snap the transmitter onto it (you should hear a click). The transmitter cannot tell whether a sensor is attached. Starting ends the current session on the transmitter for good, then starts a new one with a 60-minute warm-up."
+                    localized: "The transmitter ends this sensor's session, and it cannot be resumed. Trio stops reading until you pair a new sensor."
+                )
+            case .pairNewSensor:
+                return String(
+                    localized: "Use a new, unused sensor: the transmitter starts a fresh 14 days on whatever is attached, and cannot tell whether a sensor is attached at all. First: 1. put a new battery in the transmitter, 2. apply the new sensor, 3. snap the transmitter onto it (you should hear a click). A session still running is ended first; the new one starts with a 60-minute warm-up."
                 )
             case .deleteCGM:
                 return String(

@@ -46,7 +46,9 @@ extension SibionicsCGMManager {
         if case .expired = sensorLifecycle { expired = true } else { expired = false }
 
         let due = SibionicsAlertEvaluator.dueAlerts(
-            sensorPaired: state.mac != nil,
+            // No session: nothing is expected, so neither signal loss nor
+            // expiry applies until a new sensor is started.
+            sensorPaired: state.mac != nil && !state.noSession,
             latestReadingAt: state.latestReadingTimestamp,
             reportedFault: state.sensorFault,
             expired: expired,

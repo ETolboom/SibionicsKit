@@ -51,8 +51,24 @@ public final class SibionicsCGMState: ObservableObject {
     /// is started.
     public var noSession: Bool { managerState.noSession }
 
-    /// GS1 Eco: ends the transmitter's session (if one runs) and starts a new
-    /// one now (`SibionicsCGMManager.startNewSensor`).
+    /// GS1 Eco: the sensor is over (ended, past its wear, or failed) and the
+    /// next thing to do is pair a new one (as G7SensorKit PR #141).
+    public var needsNewSensor: Bool {
+        if noSession { return true }
+        switch lifecycle {
+        case .expired, .failed: return true
+        default: return false
+        }
+    }
+
+    /// GS1 Eco "End Sensor": ends the transmitter's session for good.
+    public func endSensorSession() async throws {
+        defer { refreshDerived() }
+        try await manager?.endSensorSession()
+    }
+
+    /// GS1 Eco "Pair New Sensor": ends the transmitter's session (if one runs)
+    /// and starts a new one now (`SibionicsCGMManager.startNewSensor`).
     public func startNewSensor() async throws {
         defer { refreshDerived() }
         try await manager?.startNewSensor()

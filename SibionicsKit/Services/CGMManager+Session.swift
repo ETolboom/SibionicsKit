@@ -15,9 +15,54 @@ extension SibionicsCGMManager {
         updated.noSession = !running
         setState(updated)
         updateStatusDetail(running ? nil : LocalizedString(
-            "No sensor session. Apply a new sensor, then tap Start New Sensor.",
+            "No sensor session. Apply a new sensor, then tap Pair New Sensor in Sibionics settings.",
             comment: "Status: GS1 Eco transmitter has no session"
         ))
+    }
+
+    /// "End Sensor": ends the transmitter's session for good (`0x10`), waits for
+    /// the link drop that makes it take effect, and leaves the transmitter
+    /// paired with no session. The sensor record stays until "Pair New
+    /// Sensor" files it as the previous one.
+    @MainActor public func endSensorSession() async throws {
+        guard state.generation == .eco2,
+              let record = state.sensors.active,
+              let peripheralID = record.peripheralID
+        else {
+            throw PairingError.driver("No GS1 Eco transmitter is paired.")
+        }
+        credentialPairings += 1
+        cancelReconnect()
+        defer {
+            credentialPairings -= 1
+            // Back on the link, so the transmitter's state stays known.
+            scheduleReconnect()
+        }
+        let host = try engineHost()
+        host.register(peripheralID)
+
+        logger.info("end sensor: ending the transmitter's session (0x10)")
+        let dropsBefore = linkDrops
+        let stop = try await run(.stopSensor)
+        switch stop {
+        case .completed:
+            let deadline = Date().addingTimeInterval(20)
+            while linkDrops == dropsBefore, Date() < deadline {
+                try await Task.sleep(nanoseconds: 250_000_000)
+            }
+        case .refused(.notRunning):
+            logger.info("end sensor: no session was running")
+        default:
+            throw PairingError.driver("Ending the session failed: \(Self.describe(stop))")
+        }
+        if let mac = state.mac {
+            let event = PersistedCgmEvent(date: Date(), type: .sensorEnd, deviceIdentifier: mac)
+            delegateQueue?.async { [weak self] in
+                guard let self else { return }
+                self.cgmManagerDelegate?.cgmManager(self, hasNew: [event])
+            }
+        }
+        noteSession(running: false)
     }
 
     /// Ends the transmitter's session, if one runs, and starts a new one now:
@@ -70,8 +115,9 @@ extension SibionicsCGMManager {
 
         let now = Date()
         let expired = sensorExpirationDate.map { $0 <= now } ?? false
+        let alreadyEnded = state.noSession
         var updated = state
-        if let mac = state.mac {
+        if let mac = state.mac, !alreadyEnded {
             let event = PersistedCgmEvent(date: now, type: .sensorEnd, deviceIdentifier: mac)
             delegateQueue?.async { [weak self] in
                 guard let self else { return }
