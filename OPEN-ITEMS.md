@@ -70,6 +70,15 @@ is left is evidence, not code, except where marked.
 2. **Small, code:** `sensorExpired` is re-issued on every app launch (alert
    bookkeeping is in memory only). **Fixed in code:** the raised alerts are
    persisted in `CGMManagerState.raisedAlerts`; not yet run on a GS3.
+3. **Small, code:** "Use an existing account ID" turned off does not generate
+   an id when one is already stored. The id is in the Keychain
+   (`org.loopkit.SibionicsKit.account`), which survives deleting the CGM and
+   reinstalling, and pairing passes whatever is stored
+   (`SibionicsOnboardingView.pair()` sets an id only when the toggle is on).
+   So the toggle's footer ("Trio generates a random account ID") can be untrue,
+   and `#1`'s generated-id test needs the id cleared in Settings first. Fix:
+   prefill the toggle and field from a stored id, and clear it when the toggle
+   is off. Runbook for items 1 and 2: research `HANDOFF-2026-12-03-GS3-final.md`.
 
 **Both, before any release:**
 
