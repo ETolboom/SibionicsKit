@@ -26,8 +26,13 @@ public struct CGMManagerState: RawRepresentable, Equatable {
     /// The transmitter whose battery last held low for an hour
     /// (`SibionicsTransmitterBattery.sustained`). Kept across launches, since
     /// the battery reads are not, and tied to the transmitter, so a new one
-    /// does not inherit the warning. Cleared by an hour of reads above the cut.
+    /// does not inherit the warning. Cleared by one read at or above
+    /// `SibionicsAlertEvaluator.batteryRecoveredAt` (a battery swap keeps the
+    /// transmitter's identifier, so only the level can show it).
     public var lowBatteryTransmitter: UUID?
+
+    /// The alerts currently issued to the host (`SibionicsCGMManager.raisedAlerts`).
+    public var raisedAlerts: Set<SibionicsAlert> = []
 
     public var sensorFault: SibionicsSensorFault.Kind?
     /// The sensor refused the account id. Kept across restarts so the app does
@@ -95,6 +100,7 @@ public struct CGMManagerState: RawRepresentable, Equatable {
             forwardedSequences = forwarded.map { UInt16(clamping: $0) }
         }
         lowBatteryTransmitter = (rawValue["lowBatteryTransmitter"] as? String).flatMap(UUID.init(uuidString:))
+        raisedAlerts = Set((rawValue["raisedAlerts"] as? [String] ?? []).compactMap(SibionicsAlert.init(rawValue:)))
         switch rawValue["sensorFault"] as? String {
         case "implausible": sensorFault = .signalImplausible
         case "sensorReported": sensorFault = .sensorReported
@@ -129,6 +135,9 @@ public struct CGMManagerState: RawRepresentable, Equatable {
             raw["forwardedSequences"] = forwardedSequences.map { Int($0) }
         }
         raw["lowBatteryTransmitter"] = lowBatteryTransmitter?.uuidString
+        if !raisedAlerts.isEmpty {
+            raw["raisedAlerts"] = raisedAlerts.map(\.rawValue).sorted()
+        }
         switch sensorFault {
         case .signalImplausible: raw["sensorFault"] = "implausible"
         case .sensorReported: raw["sensorFault"] = "sensorReported"

@@ -37,7 +37,7 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
     /// The GS1 Eco transmitter's battery, percent, and when it was last read.
     public internal(set) var transmitterBatteryPercent: Int? { didSet { notifyStateObservers() } }
     /// High or Low, as the settings row shows it: Low once the level has held
-    /// low for an hour, and until it holds above the cut for an hour
+    /// low for an hour, and until a read at or above `batteryRecoveredAt`
     /// (`CGMManagerState.lowBatteryTransmitter`). `nil` before the first read.
     public var transmitterBatteryLevel: SibionicsTransmitterBattery? {
         if transmitterBatteryLow { return .low }
@@ -71,8 +71,22 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
     let launchedAt = Date()
     private(set) var isDeleted = false
 
-    /// Alert bookkeeping for `CGMManager+Alerts`.
-    var raisedAlerts: Set<SibionicsAlert> = []
+    /// Alert bookkeeping for `CGMManager+Alerts`: which alerts are up. Kept in
+    /// the persisted state, so a relaunch does not issue them again. In memory
+    /// only, every launch of an expired GS3 raised "Sensor expired" anew
+    /// (OPEN-ITEMS). Written straight to `state`, not through `setState`, which
+    /// evaluates alerts itself; the host is told to save it.
+    var raisedAlerts: Set<SibionicsAlert> {
+        get { state.raisedAlerts }
+        set {
+            guard newValue != state.raisedAlerts else { return }
+            state.raisedAlerts = newValue
+            delegateQueue?.async { [weak self] in
+                guard let self else { return }
+                self.cgmManagerDelegate?.cgmManagerDidUpdateState(self)
+            }
+        }
+    }
     var alertTicker: Task<Void, Never>?
 
     var pendingBackfillFrom: UInt16?
@@ -312,7 +326,11 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
     }
 
     @MainActor func setState(_ newState: CGMManagerState) {
+        // The raised alerts belong to the alert reconciler alone; a copy of
+        // the state taken before it last ran must not bring back an old set.
+        let raised = state.raisedAlerts
         state = newState
+        state.raisedAlerts = raised
         // `state` keeps only the newest 12 (`recentSamplesPersistenceCap`), a
         // prefix of the in-memory list of up to 100. Copying them back here on
         // every write cut the list to 12, so only an emptied list (a session

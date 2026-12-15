@@ -83,6 +83,15 @@ public enum SibionicsAlertEvaluator {
     /// `completeReadCharacteristicWithBattery:…`, `cmp #0x1a`), so 25 is the
     /// last level it calls fine.
     public static let batteryLowAt = 25
+    /// Once low, the warning stays until a read at or above this: the first
+    /// read after a battery swap clears it, so the user sees the new battery
+    /// taken at once. 2A19 swings with the time of day; over 2–10 Dec on one
+    /// transmitter no single read rose more than 26 points above an earlier
+    /// hour's highest within the next day (51 % at 18:42, 77 % the morning
+    /// after). A battery whose hour first held at 25 should so read at most
+    /// about 51, under this; a lower cut would warn every evening and
+    /// withdraw it every morning.
+    public static let batteryRecoveredAt = 60
 
     /// - Parameters:
     ///   - sensorPaired: a sensor is stored, so these alerts are meaningful.
@@ -97,7 +106,7 @@ public enum SibionicsAlertEvaluator {
         reportedFault: SibionicsSensorFault.Kind?,
         expired: Bool,
         launchedAt: Date? = nil,
-        transmitterBatteryPercent: Int? = nil,
+        transmitterBatteryLow: Bool = false,
         now: Date = Date()
     ) -> Set<SibionicsAlert> {
         guard sensorPaired else { return [] }
@@ -113,7 +122,7 @@ public enum SibionicsAlertEvaluator {
             due.insert(.signalLoss)
         }
         // Independent of the rest: a flat battery is the reason for the others.
-        if transmitterBatteryPercent.map(SibionicsTransmitterBattery.level(percent:)) == .low {
+        if transmitterBatteryLow {
             due.insert(.transmitterBatteryLow)
         }
         return due
@@ -158,6 +167,27 @@ public enum SibionicsTransmitterBattery: Equatable, Sendable {
         let recent = reads.filter { $0.at <= now && now.timeIntervalSince($0.at) <= window }
         guard recent.count >= minimumReads else { return nil }
         return recent.map(\.percent).max()
+    }
+
+    /// The low flag after these reads: set by an hour held at or below
+    /// `batteryLowAt` (`sustained`), and once set, cleared by the newest read
+    /// alone if it is at or above `batteryRecoveredAt`, so a new battery shows
+    /// on its first read. `nil` leaves it as it is: too few reads, or nothing
+    /// to change.
+    public static func latched(
+        wasLow: Bool,
+        _ reads: [(at: Date, percent: Int)],
+        now: Date = Date(),
+        window: TimeInterval = 60 * 60,
+        minimumReads: Int = 3
+    ) -> Bool? {
+        if wasLow {
+            let newest = reads.filter { $0.at <= now }.max { $0.at < $1.at }
+            guard let newest, newest.percent >= SibionicsAlertEvaluator.batteryRecoveredAt else { return nil }
+            return false
+        }
+        let level = sustained(reads, now: now, window: window, minimumReads: minimumReads)
+        return level.map { self.level(percent: $0) == .low } == true ? true : nil
     }
 
     public var title: String {

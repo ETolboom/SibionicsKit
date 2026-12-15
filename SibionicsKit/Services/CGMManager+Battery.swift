@@ -29,17 +29,20 @@ extension SibionicsCGMManager {
         }
     }
 
-    /// Sets or clears the persisted low flag once an hour of reads says which
-    /// (`SibionicsTransmitterBattery.sustained`); with too few reads, after a
-    /// relaunch, it keeps what it was.
+    /// Sets or clears the persisted low flag (`SibionicsTransmitterBattery.latched`):
+    /// set by an hour of reads at or below the cut, then held until one read
+    /// at or above `batteryRecoveredAt` (a new battery), so the daily swing of
+    /// 2A19 does not raise and withdraw it every day. The reads are read on
+    /// every connect, and a battery swap always reconnects, so the first read
+    /// of a new battery clears it.
     @MainActor func updateLowBatteryTransmitter(now: Date = Date()) {
-        guard let sustained = SibionicsTransmitterBattery.sustained(batteryReads, now: now) else { return }
-        let low = SibionicsTransmitterBattery.level(percent: sustained) == .low
-        let transmitter = low ? state.peripheralID : nil
-        guard transmitter != state.lowBatteryTransmitter else { return }
-        logger.info("transmitter battery \(low ? "low" : "no longer low") (highest of the last hour: \(sustained)%)")
+        let wasLow = transmitterBatteryLow
+        guard let low = SibionicsTransmitterBattery.latched(wasLow: wasLow, batteryReads, now: now),
+              low != wasLow else { return }
+        let percents = batteryReads.filter { now.timeIntervalSince($0.at) <= 60 * 60 }.map(\.percent)
+        logger.info("transmitter battery \(low ? "low" : "no longer low") (last hour: \(percents.map(String.init).joined(separator: ", "))%)")
         var updated = state
-        updated.lowBatteryTransmitter = transmitter
+        updated.lowBatteryTransmitter = low ? state.peripheralID : nil
         setState(updated)
     }
 }
