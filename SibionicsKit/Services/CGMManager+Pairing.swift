@@ -79,8 +79,14 @@ public extension SibionicsCGMManager {
             SibionicsKeychain.saveAccountID(credential)
             accountID = credential
         }
+        // A GS1-ECO2 reports no start time when paired; the engine learns it
+        // only from a live sensor state, and is empty after a relaunch. Without
+        // the known one, a relaunch stored the sensor with no start, the
+        // lifecycle read "no sensor", and an expired sensor's alert was
+        // retracted and replaced by signal loss (2026-12-15 11:39, §12).
         let activatedAt = report.activationMs.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
             ?? (generation == .eco2 ? engineActivation : nil)
+            ?? knownActivation
         let info = engineDeviceInfo
         let firmware = info?.firmware ?? ""
         var updated = state

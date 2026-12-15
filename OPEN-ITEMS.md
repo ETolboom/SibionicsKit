@@ -1,7 +1,7 @@
 # Open items
 
 The work list between this kit and a driver someone can dose from. State as of
-**2026-12-03 16:30 CET** (GS3 sections: 2026-11-29). Three product lines: the
+**2026-12-15 CET** (GS3 sections: 2026-11-29). Three product lines: the
 **GS1 Eco** (GS1-ECO2) is the one on the arm and runs in Trio; the **GS3** ran
 its full wear in Trio and needs one more sensor for its last confirmation; the
 **GS1** has a desk-derived protocol and no hardware evidence at all, so its list
@@ -24,7 +24,7 @@ Where things live:
 
 ---
 
-## What blocks a dosing release (2026-12-03)
+## What blocks a dosing release (2026-12-15)
 
 The kit is feature-complete for both models as far as a user sees it:
 onboarding, pairing, readings, backfill, alerts, battery, trend, settings. What
@@ -34,8 +34,12 @@ is left is evidence, not code, except where marked.
 
 1. **Accuracy** (`eco2-to-confirm.md` item 4). Trio forwards the wire value; it
    was 1.0 mmol/L or more from the OEM screen on 130 of 561 readings, and both
-   read proportionally low against a G7 (slope 0.82). Settled only by a
-   same-site fingerstick series. Until then, not safe to dose from.
+   read proportionally low against a G7 (slope 0.82). Over the whole 14-day
+   wear the OEM screen drifted further below the wire: −0.2 mmol/L on days
+   2–3, −1.1 to −1.65 on days 10–15, and 1,959 of 4,020 readings differed by
+   1.0 or more (research §12). Which of the two is closer is open without a G7
+   or fingerstick series for the second week. Settled only by a same-site
+   fingerstick series. Until then, not safe to dose from.
 2. **Starting a brand-new transmitter** (below, *Finding and starting a
    transmitter*). Its first activation (`0x05`) is unimplemented, so a new
    transmitter is started with the official app once. Needs a second, unused
@@ -44,8 +48,9 @@ is left is evidence, not code, except where marked.
 3. **Hardware paths still untested in Trio:** Bluetooth off/on and out of
    range (backfill works on relaunch; `ecoprobe` can force a gap), a new sensor
    on the same transmitter, a battery change and the low-battery warning (item
-   11; waiting for the battery to run out), a relaunch where a new sensor's
-   ordinals restart below the stored watermark.
+   11; the first wear's battery read 49–80 % throughout and never came near the
+   cut), a relaunch where a new sensor's ordinals restart below the stored
+   watermark.
 4. **The vendor key** is one account's (item 1). A second account that is
    refused shows `.keyRejected`; the key then becomes a setting.
 5. **The derived trend arrow** has not been compared with the OEM app's.
@@ -54,13 +59,17 @@ is left is evidence, not code, except where marked.
    the log. A pairing from scratch (CGM deleted and added again) starts at the
    newest record and does not fetch the sensor's earlier ones; decide whether a
    first pairing should backfill.
+7. **The first full wear's four bugs** (below, *The first full wear*): three
+   fixed in code and waiting for a wear on the new build; signal loss while
+   suspended still open.
 
 **GS3:**
 
 1. `#1`, a factory-new sensor started by the Rust engine, when another GS3 is
    worn. `#19`'s remaining codes need a sensor that fails during its wear.
 2. **Small, code:** `sensorExpired` is re-issued on every app launch (alert
-   bookkeeping is in memory only).
+   bookkeeping is in memory only). **Fixed in code:** the raised alerts are
+   persisted in `CGMManagerState.raisedAlerts`; not yet run on a GS3.
 
 **Both, before any release:**
 
@@ -72,6 +81,61 @@ is left is evidence, not code, except where marked.
    the tag instead of a local checkout.
 4. **Licence:** `cgm-sibionics` is AGPL-3.0-or-later, this kit MIT; whether that
    ships inside Trio on the App Store is open (cgm-sibionics README, Q8).
+
+## The first full wear (2026-12-01 → 2026-12-15)
+
+The GS1 Eco's whole 14-day wear in Trio, against the OEM app's final export.
+Full analysis: research `GS1-ECO2-protocol.md` §12; logs and export in
+research `logs/2026-12-15-eco2-final/`.
+
+**What held.** Every record time is activation + ordinal (20,097 of 20,097).
+The export runs from ordinal 60 to 20160 with no gap, so the warm-up cut and the 14-day end
+match the OEM app. Trio forwarded 4,020 of 4,021 slots. At ordinal 20160
+(15 Dec 10:44) `sensorExpired` was raised. The Eco keeps streaming after
+the end of wear, and the engine refuses every record past it.
+
+**Four bugs:**
+
+1. **An ordinal lost on some relaunches. Fixed in code.** Ordinals 8512, 9029, 16616 and 16710
+   were missing, each the one just before an iOS relaunch. 16710 is the one
+   forwarded slot Trio missed (13 Dec 01:14). The 7 Dec 08:36 crash report
+   (`Trio.test`, SIGABRT) shows `swift_deallocClassInstance` under
+   `assignWithCopy for CGMManagerState` in `setState` ← `recordSample` ←
+   `ingest`. That is a data race on `state`: the main actor writes it while the host
+   reads `rawState` on its delegate queue. By then the engine had stored its
+   watermark and the kit had saved `lastIngestedSequence`, so on relaunch both
+   skipped the record. Fixes:
+   * kit: `state` is guarded by a lock;
+   * kit: a GS1-ECO2 reconnect asks from 5 ordinals below the watermark
+     (`eco2ResumeOverlap`), and `recordSample` keeps one sample per ordinal;
+   * engine: a `ReadReadings` below the engine's watermark lowers it
+     (`Monitor::rewind`), so those records are published again instead of
+     refused as replays.
+
+   There were no crash reports for the other three, so their cause is assumed,
+   not shown. The overlap covers them whatever the cause. The other two
+   reports from the period (7 Dec 15:59, 13 Dec 15:55) are the main Trio app
+   (`Adjustments.StateModel.reorderOverride`, `PluginSource.fetch`) and are
+   unrelated to this kit.
+2. **A hot loop when the link drops during the identity reads. Fixed in code
+   (engine).** `Link::completed` returned the failure but stayed on its step,
+   so the same read went out again at once: about 4,700 reads of `2A29` in 10 s (11 Dec
+   20:48) and about 1,700 of `2A27` in 5 s (12 Dec 19:03). A failure now leaves the link
+   idle until the next command. Test: `a_failed_identity_read_is_not_retried`.
+3. **`sensorExpired` retracted on a relaunch after the end of wear. Fixed in code.** A GS1-ECO2
+   reports no start time when paired, and `engineActivation` is empty after a
+   relaunch, so `pair()` stored the sensor with no start. The lifecycle read
+   "no sensor", the alert was retracted, and `signalLoss` followed at 11:41.
+   For a live sensor the next `.active(expires)` put the start back, which is the
+   "learned the sensor start time" line after every relaunch. `pair()` now falls
+   back to the known start time. The persisted `raisedAlerts` (GS3 item 2
+   above) does not cover this: the retraction came from the lifecycle, not
+   from lost bookkeeping.
+4. **No signal-loss alert while the app is suspended. Open.** On 13 Dec the link was down from
+   21:50:55 to 22:23:13 (32 min). The alert was raised only when the app woke and
+   was retracted 3 s later, because the alert ticker does not run while the app is
+   suspended. The fix is a local notification scheduled ahead (last reading + the
+   signal-loss delay, moved with every reading), so it fires without the app.
 
 ## Onboarding (2026-12-03)
 

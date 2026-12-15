@@ -14,7 +14,31 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
     public weak var cgmManagerDelegate: CGMManagerDelegate?
     public var delegateQueue: DispatchQueue!
 
-    public internal(set) var state: CGMManagerState
+    /// Written on the main actor, read from anywhere: the host reads `rawState`
+    /// on its own queue after `cgmManagerDidUpdateState`, and the status and
+    /// display getters are read off the main thread too. Unguarded, a read that
+    /// copied the struct while the main actor replaced it freed its storage
+    /// twice: the 2026-12-07 08:36 crash in `setState` (`swift_deallocClassInstance`
+    /// under `assignWithCopy for CGMManagerState`), which lost ordinal 8512
+    /// (`GS1-ECO2-protocol.md` §12).
+    public internal(set) var state: CGMManagerState {
+        get {
+            stateLock.lock()
+            defer { stateLock.unlock() }
+            return _state
+        }
+        set {
+            stateLock.lock()
+            // The old value is released after the unlock, not under the lock.
+            let old = _state
+            _state = newValue
+            stateLock.unlock()
+            withExtendedLifetime(old) {}
+        }
+    }
+
+    private var _state: CGMManagerState
+    private let stateLock = NSLock()
     public var rawState: SibionicsCGMManager.RawStateValue { state.rawValue }
 
     /// The account id, mirrored from the Keychain on init.
@@ -226,7 +250,7 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
     }
 
     private init(initialState: CGMManagerState) {
-        state = initialState
+        _state = initialState
         recentSamples = initialState.recentSamples
         accountID = initialState.accountID ?? SibionicsKeychain.loadAccountID()
         if state.mac != nil {
@@ -347,6 +371,9 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
 
     @MainActor func recordSample(_ sample: GlucoseSample) {
         recentSamplesLock.lock()
+        // One sample per record: a reconnect asks a few ordinals below the
+        // watermark again (`eco2ResumeOverlap`), so a record may come twice.
+        _recentSamples.removeAll { $0.sequence == sample.sequence && $0.date == sample.date }
         // Newest-first by the reading's own timestamp: a backfilled record
         // always arrives after the live record that triggered the request.
         let index = _recentSamples.firstIndex { $0.date <= sample.date } ?? _recentSamples.count

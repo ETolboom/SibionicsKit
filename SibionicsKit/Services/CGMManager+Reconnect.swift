@@ -6,6 +6,23 @@ import Foundation
 extension SibionicsCGMManager {
     static let reconnectBackoffSeconds: [TimeInterval] = [2, 5, 10, 20, 40, 80, 160, 300]
 
+    /// How far below the watermark a GS1-ECO2 reconnect asks again. The
+    /// watermark is saved before a record is fully handled, so a process that
+    /// ends in between has counted a record it never logged or forwarded; four
+    /// were lost that way over the first wear, each the one right before an iOS
+    /// relaunch (`GS1-ECO2-protocol.md` §12). Five minutes covers that with
+    /// room; what was handled is dropped again (`alreadyForwarded`, and
+    /// `recordSample` keeps one sample per ordinal).
+    static let eco2ResumeOverlap: UInt16 = 5
+
+    /// The ordinal a reconnect backfills after.
+    func resumePoint(after watermark: UInt16?) -> UInt16? {
+        guard let watermark else { return nil }
+        guard state.generation == .eco2 else { return watermark }
+        // Ordinals before the warm-up end are refused anyway; 0 asks from 1.
+        return watermark > Self.eco2ResumeOverlap ? watermark - Self.eco2ResumeOverlap : 0
+    }
+
     static func reconnectBackoff(failures: Int) -> TimeInterval {
         reconnectBackoffSeconds[min(max(failures, 0), reconnectBackoffSeconds.count - 1)]
     }
@@ -62,7 +79,7 @@ extension SibionicsCGMManager {
                     default:
                         throw PairingError.driver(Self.describe(outcome))
                     }
-                    self.backfill(after: resumeAfter ?? self.state.lastIngestedSequence)
+                    self.backfill(after: self.resumePoint(after: resumeAfter ?? self.state.lastIngestedSequence))
                     self.logger.debug("reconnect succeeded after \(failures) failure(s)")
                     return
                 } catch {
