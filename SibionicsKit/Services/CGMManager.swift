@@ -61,7 +61,7 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
     /// The GS1 Eco transmitter's battery, percent, and when it was last read.
     public internal(set) var transmitterBatteryPercent: Int? { didSet { notifyStateObservers() } }
     /// High or Low, as the settings row shows it: Low once the level has held
-    /// low for an hour, and until a read at or above `batteryRecoveredAt`
+    /// low for an hour, and until confirmed reads at or above `batteryRecoveredAt`
     /// (`CGMManagerState.lowBatteryTransmitter`). `nil` before the first read.
     public var transmitterBatteryLevel: SibionicsTransmitterBattery? {
         if transmitterBatteryLow { return .low }

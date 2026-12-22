@@ -37,8 +37,10 @@ started from Trio):
    * **End Sensor on a running session.** The first Pair New Sensor (15 Dec
      13:35) found no session, so it skipped the `0x10`. Ending a live session
      from Trio has only been done with `ecoprobe --stop`.
-   * **The low-battery warning.** The second pack runs on the first pack's
-     battery, on purpose, to reach the cut.
+   * **The low-battery warning, the rest of it.** The alert was issued at the
+     cut on 20 Dec (below, *Low battery, how the user knows*). Still to see: the
+     warning on screen, a relaunch while low, the false-100 fix, and the battery
+     running out (14 % on 22 Dec, left in on purpose).
    * **Bluetooth off and out of range.** Backfill works after a relaunch.
      `ecoprobe` can force a gap.
    * **A battery change partway through a wear** (item 11). A pull on an expired
@@ -259,12 +261,21 @@ digits + 3 capitals + 1 digit), and a pairing path with no NFC and no account.
   battery starts a new session. Record the ordinal, the activation time Trio
   shows and the backfill before and after (`eco2-to-confirm.md` item 11).
 * **Low battery, how the user knows** (2026-12-03, as G6SensorKit PR #9): a
-  time-sensitive alert once an hour of reads says low; then, until an hour of
-  reads says otherwise, **Transmitter Low** on the home screen (ranked below
+  time-sensitive alert once an hour of reads says low; then, until reads of 60 %
+  or more are confirmed three minutes on, **Transmitter Low** on the home screen (ranked below
   every other highlight) and a red-tinted warning row under Battery in
   settings. The low state is persisted and tied to the transmitter
   (`CGMManagerState.lowBatteryTransmitter`), so a relaunch keeps it and a new
-  transmitter does not inherit it. Untested until the battery runs down.
+  transmitter does not inherit it.
+  **Seen 2026-12-20:** issued at 04:29, after an hour of 25 %. **Fixed in code,
+  not yet on hardware:** a reconnect at 07:20 and another at 09:18 read a false
+  100 % seconds after a 25 %, battery untouched, and that one read withdrew the
+  warning for an hour each time. 4 of 46 connects from 15 to 22 Dec read 100
+  first; why is unknown (a restart of the transmitter would explain it). A high
+  read is now read again after three minutes, and only a second high one clears
+  the warning. Before the warning is up, a high run shorter than that, ended by
+  a lower read, is left out of the hour's highest (`sustained`), so a false 100
+  no longer delays the alert by an hour.
 * **Trend** (2026-12-03): the sensor sends none, and the OEM app's ported rule
   cannot be fed yet (item 12), so the kit derives its own
   (`SibionicsTrendEstimator`): a least-squares slope over the newest reading and

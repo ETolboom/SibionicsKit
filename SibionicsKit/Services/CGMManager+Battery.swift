@@ -2,13 +2,15 @@ import Foundation
 
 /// The GS1 Eco transmitter reports its battery through the standard Battery
 /// service (`180F`/`2A19`), which the Rust engine does not read. The manager
-/// reads it beside the engine: on every connect, then every quarter hour.
+/// reads it beside the engine: on every connect, then every quarter hour, and
+/// once more three minutes after a high read, which can be false.
 extension SibionicsCGMManager {
     static let batteryReadInterval: TimeInterval = 15 * 60
 
     @MainActor func refreshTransmitterBattery(force: Bool = false) {
         guard state.generation == .eco2, hasLiveLink, let engine else { return }
-        if !force, let last = batteryReadAt, Date().timeIntervalSince(last) < Self.batteryReadInterval { return }
+        let confirming = SibionicsTransmitterBattery.recoveryCheckDue(batteryReads)
+        if !force, !confirming, let last = batteryReadAt, Date().timeIntervalSince(last) < Self.batteryReadInterval { return }
         batteryReadAt = Date()
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -30,11 +32,11 @@ extension SibionicsCGMManager {
     }
 
     /// Sets or clears the persisted low flag (`SibionicsTransmitterBattery.latched`):
-    /// set by an hour of reads at or below the cut, then held until one read
-    /// at or above `batteryRecoveredAt` (a new battery), so the daily swing of
-    /// 2A19 does not raise and withdraw it every day. The reads are read on
-    /// every connect, and a battery swap always reconnects, so the first read
-    /// of a new battery clears it.
+    /// set by an hour of reads at or below the cut, then held until reads at or
+    /// above `batteryRecoveredAt` (a new battery) are confirmed three minutes
+    /// on, so neither the daily swing of 2A19 nor a false 100 after a reconnect
+    /// withdraws it. A battery swap always reconnects, which gives the first
+    /// read; `refreshTransmitterBattery` then takes the confirming one.
     @MainActor func updateLowBatteryTransmitter(now: Date = Date()) {
         let wasLow = transmitterBatteryLow
         guard let low = SibionicsTransmitterBattery.latched(wasLow: wasLow, batteryReads, now: now),

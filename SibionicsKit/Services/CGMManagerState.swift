@@ -26,8 +26,8 @@ public struct CGMManagerState: RawRepresentable, Equatable {
     /// The transmitter whose battery last held low for an hour
     /// (`SibionicsTransmitterBattery.sustained`). Kept across launches, since
     /// the battery reads are not, and tied to the transmitter, so a new one
-    /// does not inherit the warning. Cleared by one read at or above
-    /// `SibionicsAlertEvaluator.batteryRecoveredAt` (a battery swap keeps the
+    /// does not inherit the warning. Cleared by confirmed reads at or
+    /// above `SibionicsAlertEvaluator.batteryRecoveredAt` (a battery swap keeps the
     /// transmitter's identifier, so only the level can show it).
     public var lowBatteryTransmitter: UUID?
 

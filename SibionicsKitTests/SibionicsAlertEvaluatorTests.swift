@@ -64,7 +64,7 @@ final class SibionicsAlertEvaluatorTests: XCTestCase {
     }
 
     /// Once low, the flag holds through the daily swing of 2A19 and clears on
-    /// the first read that looks like a new battery (a swap keeps the
+    /// confirmed reads that look like a new battery (a swap keeps the
     /// transmitter's identifier, so the level is all that shows it).
     func testTheLowBatteryFlagLatches() {
         func reads(_ percents: [Int]) -> [(at: Date, percent: Int)] {
@@ -81,12 +81,63 @@ final class SibionicsAlertEvaluatorTests: XCTestCase {
         // largest rise, 26) keeps it.
         XCTAssertNil(latched(true, reads([36, 45, 51]), now, 3600, 3))
         XCTAssertNil(latched(true, reads([59]), now, 3600, 3))
-        // Low: the first read of a new battery clears it, alone.
-        XCTAssertEqual(latched(true, reads([24, 23, 95]), now, 3600, 3), false)
-        XCTAssertEqual(latched(true, reads([95]), now, 3600, 3), false)
-        XCTAssertEqual(latched(true, reads([60]), now, 3600, 3), false)
-        // Only the newest read counts.
+        // Low: one high read is not enough; a second one confirms it.
+        XCTAssertNil(latched(true, reads([24, 23, 95]), now, 3600, 3))
+        XCTAssertNil(latched(true, reads([95]), now, 3600, 3))
+        XCTAssertEqual(latched(true, reads([24, 95, 94]), now, 3600, 3), false)
+        XCTAssertEqual(latched(true, reads([60, 60]), now, 3600, 3), false)
+        // A low read in between starts the wait again.
         XCTAssertNil(latched(true, reads([95, 24]), now, 3600, 3))
+        XCTAssertNil(latched(true, reads([95, 24, 95]), now, 3600, 3))
+    }
+
+    /// 2026-12-20, battery untouched: a reconnect read a false 100 seconds
+    /// after a 25, twice, and each withdrew the warning for an hour.
+    func testAFalse100AfterAReconnectKeepsTheLowBatteryFlag() {
+        let latched = SibionicsTransmitterBattery.latched
+        for (gap, next) in [(9.0, 25), (19.0, 24)] {
+            let high = now.addingTimeInterval(gap)
+            var reads = [(at: now, percent: 25), (at: high, percent: 100)]
+            XCTAssertNil(latched(true, reads, high, 3600, 3))
+            // Another reconnect seconds later proves nothing either.
+            let again = high.addingTimeInterval(10)
+            XCTAssertNil(latched(true, reads + [(at: again, percent: 100)], again, 3600, 3))
+            // The confirming read is due at three minutes, not before.
+            XCTAssertFalse(SibionicsTransmitterBattery.recoveryCheckDue(reads, now: high.addingTimeInterval(179)))
+            let check = high.addingTimeInterval(180)
+            XCTAssertTrue(SibionicsTransmitterBattery.recoveryCheckDue(reads, now: check))
+            // A new battery still reads high then, and clears the flag.
+            XCTAssertEqual(latched(true, reads + [(at: check, percent: 98)], check, 3600, 3), false)
+            // The old one is back at its real level: still low, wait over.
+            reads.append((at: check, percent: next))
+            XCTAssertNil(latched(true, reads, check, 3600, 3))
+            XCTAssertFalse(SibionicsTransmitterBattery.recoveryCheckDue(reads, now: check))
+        }
+    }
+
+    /// A false 100 before the warning is up does not hold it back either.
+    func testAFalse100DoesNotDelayTheLowBatteryAlert() {
+        func reads(_ list: [(Double, Int)]) -> [(at: Date, percent: Int)] {
+            list.map { (at: now.addingTimeInterval(-$0.0 * 60), percent: $0.1) }
+        }
+        let latched = SibionicsTransmitterBattery.latched
+        let spike = reads([(48, 25), (33, 25), (18, 25), (17.8, 100), (14.8, 25), (0, 25)])
+        XCTAssertEqual(SibionicsTransmitterBattery.sustained(spike, now: now), 25)
+        XCTAssertEqual(latched(false, spike, now, 3600, 3), true)
+        // Two false reads seconds apart are still one false run.
+        let double = reads([(45, 25), (30, 25), (15.2, 100), (15, 100), (0, 24)])
+        XCTAssertEqual(latched(false, double, now, 3600, 3), true)
+        // The false read is not one of the three reads the alert needs.
+        XCTAssertNil(latched(false, reads([(30, 25), (15, 100), (0, 25)]), now, 3600, 3))
+        // Still the newest: it may be a new battery, so nothing is raised.
+        let newest = reads([(45, 25), (30, 25), (15, 25), (0, 100)])
+        XCTAssertNil(latched(false, newest, now, 3600, 3))
+        // High reads that held are real and count.
+        let held = reads([(45, 70), (30, 70), (20, 25), (10, 25), (0, 25)])
+        XCTAssertEqual(SibionicsTransmitterBattery.sustained(held, now: now), 70)
+        // One confirming read per run, so a healthy battery is not read every minute.
+        XCTAssertTrue(SibionicsTransmitterBattery.recoveryCheckDue(reads([(3, 90)]), now: now))
+        XCTAssertFalse(SibionicsTransmitterBattery.recoveryCheckDue(reads([(8, 90), (5, 90)]), now: now))
     }
 
     /// A flat battery is often why the readings stopped: both are said.

@@ -83,15 +83,20 @@ public enum SibionicsAlertEvaluator {
     /// `completeReadCharacteristicWithBattery:…`, `cmp #0x1a`), so 25 is the
     /// last level it calls fine.
     public static let batteryLowAt = 25
-    /// Once low, the warning stays until a read at or above this: the first
-    /// read after a battery swap clears it, so the user sees the new battery
-    /// taken at once. 2A19 swings with the time of day; over 2–10 Dec on one
+    /// Once low, the warning stays until reads at or above this have held for
+    /// `batteryRecoveryConfirmAfter`. 2A19 swings with the time of day; over 2–10 Dec on one
     /// transmitter no single read rose more than 26 points above an earlier
     /// hour's highest within the next day (51 % at 18:42, 77 % the morning
     /// after). A battery whose hour first held at 25 should so read at most
     /// about 51, under this; a lower cut would warn every evening and
     /// withdraw it every morning.
     public static let batteryRecoveredAt = 60
+    /// How long reads must stay at or above `batteryRecoveredAt` before a low
+    /// battery counts as replaced. The first read after a reconnect can be a
+    /// false 100: on 2026-12-20, with the battery untouched, 25 % was followed
+    /// 9 s and 19 s later by 100, and one such read withdrew the warning for
+    /// an hour, twice. On 15 Dec a false 100 was gone 2.5 minutes later.
+    public static let batteryRecoveryConfirmAfter: TimeInterval = 3 * 60
 
     /// - Parameters:
     ///   - sensorPaired: a sensor is stored, so these alerts are meaningful.
@@ -156,24 +161,25 @@ public enum SibionicsTransmitterBattery: Equatable, Sendable {
     /// behaves like a cell voltage, not a charge gauge: over 34 h on one
     /// transmitter it moved between 51 and 75 %, about 20 points down over a
     /// day and back overnight (`sibionics-research` §11). So one read at or
-    /// below a threshold says little; every read for an hour does. `nil` means
-    /// too few reads to say, and raises nothing.
+    /// below a threshold says little; every read for an hour does. False high
+    /// reads (`withoutFalseHighs`) do not count. `nil` means too few reads to
+    /// say, and raises nothing.
     public static func sustained(
         _ reads: [(at: Date, percent: Int)],
         now: Date = Date(),
         window: TimeInterval = 60 * 60,
         minimumReads: Int = 3
     ) -> Int? {
-        let recent = reads.filter { $0.at <= now && now.timeIntervalSince($0.at) <= window }
+        let recent = withoutFalseHighs(reads, now: now).filter { now.timeIntervalSince($0.at) <= window }
         guard recent.count >= minimumReads else { return nil }
         return recent.map(\.percent).max()
     }
 
     /// The low flag after these reads: set by an hour held at or below
-    /// `batteryLowAt` (`sustained`), and once set, cleared by the newest read
-    /// alone if it is at or above `batteryRecoveredAt`, so a new battery shows
-    /// on its first read. `nil` leaves it as it is: too few reads, or nothing
-    /// to change.
+    /// `batteryLowAt` (`sustained`), and once set, cleared only when the reads
+    /// have been at or above `batteryRecoveredAt` for
+    /// `batteryRecoveryConfirmAfter`: one high read may be false. `nil` leaves
+    /// it as it is: too few reads, or nothing to change.
     public static func latched(
         wasLow: Bool,
         _ reads: [(at: Date, percent: Int)],
@@ -182,12 +188,65 @@ public enum SibionicsTransmitterBattery: Equatable, Sendable {
         minimumReads: Int = 3
     ) -> Bool? {
         if wasLow {
-            let newest = reads.filter { $0.at <= now }.max { $0.at < $1.at }
-            guard let newest, newest.percent >= SibionicsAlertEvaluator.batteryRecoveredAt else { return nil }
+            guard let run = recoveryRun(reads, now: now),
+                  run.last.timeIntervalSince(run.first) >= SibionicsAlertEvaluator.batteryRecoveryConfirmAfter
+            else { return nil }
             return false
         }
         let level = sustained(reads, now: now, window: window, minimumReads: minimumReads)
         return level.map { self.level(percent: $0) == .low } == true ? true : nil
+    }
+
+    /// A high read is waiting to be confirmed, and it is time to read again
+    /// rather than wait for the next quarter hour. Asked for once per run of
+    /// high reads: the read it causes makes the run long enough.
+    public static func recoveryCheckDue(
+        _ reads: [(at: Date, percent: Int)],
+        now: Date = Date()
+    ) -> Bool {
+        guard let run = recoveryRun(reads, now: now),
+              run.last.timeIntervalSince(run.first) < SibionicsAlertEvaluator.batteryRecoveryConfirmAfter
+        else { return false }
+        return now.timeIntervalSince(run.first) >= SibionicsAlertEvaluator.batteryRecoveryConfirmAfter
+    }
+
+    /// The reads up to `now`, oldest first, without the false highs: a run of
+    /// reads at or above `batteryRecoveredAt` that spans less than
+    /// `batteryRecoveryConfirmAfter` and ends in a lower read. A run that is
+    /// still the newest is kept, since it may be a new battery.
+    private static func withoutFalseHighs(
+        _ reads: [(at: Date, percent: Int)],
+        now: Date
+    ) -> [(at: Date, percent: Int)] {
+        var kept: [(at: Date, percent: Int)] = []
+        var run: [(at: Date, percent: Int)] = []
+        for read in reads.filter({ $0.at <= now }).sorted(by: { $0.at < $1.at }) {
+            if read.percent >= SibionicsAlertEvaluator.batteryRecoveredAt {
+                run.append(read)
+                continue
+            }
+            if let first = run.first, let last = run.last,
+               last.at.timeIntervalSince(first.at) >= SibionicsAlertEvaluator.batteryRecoveryConfirmAfter {
+                kept += run
+            }
+            run = []
+            kept.append(read)
+        }
+        return kept + run
+    }
+
+    /// The first and last time of the unbroken run of reads at or above
+    /// `batteryRecoveredAt` that ends with the newest read; `nil` when the
+    /// newest read is below it.
+    private static func recoveryRun(
+        _ reads: [(at: Date, percent: Int)],
+        now: Date
+    ) -> (first: Date, last: Date)? {
+        let run = reads.filter { $0.at <= now }
+            .sorted { $0.at > $1.at }
+            .prefix { $0.percent >= SibionicsAlertEvaluator.batteryRecoveredAt }
+        guard let newest = run.first, let oldest = run.last else { return nil }
+        return (first: oldest.at, last: newest.at)
     }
 
     public var title: String {
