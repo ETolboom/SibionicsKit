@@ -22,7 +22,7 @@ onboarding.
 >
 > What is open, and the plan to close it, is in [`OPEN-ITEMS.md`](OPEN-ITEMS.md).
 >
-> The earlier all-Swift driver is kept on the `swift-engine` branch. Sections below
+> The earlier all-Swift driver has been replaced and is no longer kept on a branch. Sections below
 > that name Swift session, monitor or cipher classes describe that driver.
 
 ## The Rust driver
@@ -30,8 +30,7 @@ onboarding.
 The protocol runs in Rust: [`cgm-sibionics`](https://github.com/open-source-aid/cgm-sibionics)
 (sans-IO, written to the OS-AID driver guideline, on the
 [`cgm-shared`](https://github.com/open-source-aid/cgm-shared) contract). The Swift session,
-pairing service, monitor, trend tracker, plausibility guard, codec and cipher are gone;
-the `swift-engine` branch keeps them.
+pairing service, monitor, trend tracker, plausibility guard, codec and cipher are gone.
 
 | Piece | Where |
 |---|---|
