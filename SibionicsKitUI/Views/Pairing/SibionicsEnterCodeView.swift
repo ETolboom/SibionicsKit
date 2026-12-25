@@ -14,7 +14,7 @@ struct SibionicsEnterCodeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Enter the last four characters of the code on the transmitter. They are printed under its QR code, for example MZR1.")
+            Text("Enter the last four characters of the code on the transmitter. They are printed under its QR code, for example ABC1.")
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundColor(.secondary)
 

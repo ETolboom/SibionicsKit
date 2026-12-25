@@ -2,7 +2,7 @@ import SibionicsKit
 import SwiftUI
 
 /// The last four characters of a GS1 Eco transmitter's printed connection code
-/// (`MZR1` of `P42607MZR1`), typed into four boxes as G7SensorKit's
+/// (`ABC1` of `P12345ABC1`), typed into four boxes as G7SensorKit's
 /// `G7EnterCodeView` does for its pairing code. The official app asks for the
 /// same four characters to find the transmitter.
 ///

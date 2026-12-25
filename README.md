@@ -14,9 +14,11 @@ onboarding.
 >   backfill match the official app on every reading, and the end of wear was seen
 >   and handled. A factory-new sensor has not yet been started by the Rust engine.
 > * **GS1 Eco:** running in Trio since 2026-12-01: pairing, live readings,
->   backfill, battery and a derived trend work. **Accuracy is unresolved**: the
->   value on the wire differs from the official app's screen and reads low against
->   a Dexcom G7, and only a fingerstick series can say which is right.
+>   backfill, battery and a derived trend work. **Accuracy is unresolved**: on
+>   days 10–15 of the first full wear Trio's value sat 1.1 to 1.65 mmol/L (20 to
+>   30 mg/dL) below the official app's screen, and in the first two days it read
+>   low against a Dexcom G7. No fingerstick series has settled which value is
+>   right. Until one has, do not dose from it.
 >
 > What is open, and the plan to close it, is in [`OPEN-ITEMS.md`](OPEN-ITEMS.md).
 >
@@ -126,7 +128,7 @@ protocol is its own (`cgm-sibionics` crate `eco2`, open questions in its
   one every five minutes. It is the value the transmitter sends, which is not
   always the value the official app shows (Status, above).
 * **No account, no cloud.** The transmitter advertises the code printed on it
-  (`P42607MZR1`) as its Bluetooth name, and authenticates with a vendor key the
+  (`P12345ABC1`) as its Bluetooth name, and authenticates with a vendor key the
   official app sends in the clear. So Trio finds it by that code alone.
 * **One app at a time.** While the official app holds the transmitter it stops
   advertising, so onboarding asks the user to force-quit or remove that app.

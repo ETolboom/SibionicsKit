@@ -57,15 +57,15 @@ started from Trio):
 5. **Small, code:** after a fresh pairing on an already expired pack, no
    `sensorExpired`. The pairing stores no start time, and `.expired` carries
    none.
+6. **Accuracy is unresolved, so it is not safe to dose from yet.** Trio forwards
+   the wire value. Over the first wear it drifted away from the OEM screen:
+   −0.2 mmol/L on days 2–3, and −1.1 to −1.65 on days 10–15 (research §12).
+   Against a G7 in the first days, both read low (slope 0.82). No fingerstick
+   series has settled which value is right. Check with a fingerstick when
+   readings and symptoms disagree.
 
 **GS1 Eco, known limitations (documented, not blockers):**
 
-* **Accuracy is the sensor's.** Trio forwards the wire value. Over the first
-  wear it drifted away from the OEM screen: −0.2 mmol/L on days 2–3, and −1.1
-  to −1.65 on days 10–15 (research §12). Against a G7 in the first days, both
-  read low (slope 0.82). For some users this is the only sensor available.
-  They should know these numbers, check with a fingerstick when readings and
-  symptoms disagree, and decide for themselves whether to dose from it.
 * **No signal-loss alert while iOS has suspended the app.** Nothing keeps the
   app awake, so the alert fires when the app next runs (13 Dec: a 32-minute
   dropout, announced at the reconnect).
@@ -208,7 +208,7 @@ sheet; End Sensor and Delete CGM confirm with an alert.
 (`/gs1eco/transmitter/query/transmitter/bindInfo/v2?connectionCode=…`,
 `/gs1eco/transmitter/bind {connectionCode, macAddress}`), but that is account
 bookkeeping: the transmitter **advertises its printed connection code as its
-BLE name** (`P42607MZR1`), and the MAC the auth frame needs is read from the
+BLE name** (`P12345ABC1`), and the MAC the auth frame needs is read from the
 device itself (`2A25`). So Trio finds it by the name pattern alone
 (`SibionicsSensorGeneration.isEco2(advertisedName:)`) and authenticates with
 the vendor constant — which is why it was found at once. The name pattern

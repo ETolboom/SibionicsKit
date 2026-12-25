@@ -4,7 +4,7 @@ import VisionKit
 
 /// Reads the code printed on a GS1 Eco transmitter, or on its box, with the
 /// camera. The transmitter's QR carries the full connection code
-/// (`P42607MZR1`), which is also the name it advertises, so a scan names the
+/// (`P12345ABC1`), which is also the name it advertises, so a scan names the
 /// transmitter exactly. Modelled on G7SensorKit's `G7PackageScannerView`.
 struct SibionicsTransmitterScannerView: UIViewControllerRepresentable {
     var didScan: (_ connectionCode: String) -> Void

@@ -50,7 +50,7 @@ public enum SibionicsSensorGeneration: String, CaseIterable, Sendable, Identifia
     }
 
     /// How many characters of the connection code the user types: the last
-    /// four (`MZR1` of `P42607MZR1`), as the official app asks for them.
+    /// four (`ABC1` of `P12345ABC1`), as the official app asks for them.
     public static let eco2CodeSuffixLength = 4
 
     /// What the user typed, reduced to what can be part of a code: letters
@@ -80,7 +80,7 @@ public enum SibionicsSensorGeneration: String, CaseIterable, Sendable, Identifia
         return name.hasSuffix(suffix)
     }
 
-    /// The full connection code (`P42607MZR1`) in a scanned code's payload.
+    /// The full connection code (`P12345ABC1`) in a scanned code's payload.
     /// The QR on the transmitter carries exactly that; the box's code may wrap
     /// it in more, so the code is looked for anywhere in the payload.
     public static func eco2ConnectionCode(inScanned payload: String) -> String? {

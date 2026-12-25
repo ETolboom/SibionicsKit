@@ -17,42 +17,42 @@ final class SibionicsSensorGenerationTests: XCTestCase {
     }
 
     func testTheTypedCodeIsNormalised() {
-        XCTAssertEqual(SibionicsSensorGeneration.normalizedEco2CodeSuffix("mzr1"), "MZR1")
-        XCTAssertEqual(SibionicsSensorGeneration.normalizedEco2CodeSuffix(" m-z r1x"), "MZR1")
+        XCTAssertEqual(SibionicsSensorGeneration.normalizedEco2CodeSuffix("abc1"), "ABC1")
+        XCTAssertEqual(SibionicsSensorGeneration.normalizedEco2CodeSuffix(" a-b c1x"), "ABC1")
         XCTAssertEqual(SibionicsSensorGeneration.normalizedEco2CodeSuffix("é9"), "9")
     }
 
     func testACodeSuffixIsThreeCapitalsAndADigit() {
-        XCTAssertTrue(SibionicsSensorGeneration.isValidEco2CodeSuffix("MZR1"))
-        for code in ["MZR", "MZR12", "MZRA", "1ZR1", "mzr1", ""] {
+        XCTAssertTrue(SibionicsSensorGeneration.isValidEco2CodeSuffix("ABC1"))
+        for code in ["ABC", "ABC12", "ABCA", "1BC1", "abc1", ""] {
             XCTAssertFalse(SibionicsSensorGeneration.isValidEco2CodeSuffix(code), code)
         }
     }
 
     func testOnlyTheTransmitterWithTheCodeMatches() {
-        XCTAssertTrue(SibionicsSensorGeneration.eco2(advertisedName: "P12345MZR1", matchesCodeSuffix: "MZR1"))
-        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P12345MZR2", matchesCodeSuffix: "MZR1"))
-        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P12345ABC6", matchesCodeSuffix: "MZR1"))
-        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "GS3*-MZR1", matchesCodeSuffix: "MZR1"))
-        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: nil, matchesCodeSuffix: "MZR1"))
-        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P12345MZR1", matchesCodeSuffix: "ZR1"))
+        XCTAssertTrue(SibionicsSensorGeneration.eco2(advertisedName: "P12345ABC1", matchesCodeSuffix: "ABC1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P12345ABC2", matchesCodeSuffix: "ABC1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P12345ABC6", matchesCodeSuffix: "ABC1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "GS3*-ABC1", matchesCodeSuffix: "ABC1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: nil, matchesCodeSuffix: "ABC1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P12345ABC1", matchesCodeSuffix: "BC1"))
     }
 
     func testTheConnectionCodeIsFoundInAScan() {
         // The QR on the transmitter: the code alone.
-        XCTAssertEqual(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "P12345MZR1"), "P12345MZR1")
+        XCTAssertEqual(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "P12345ABC1"), "P12345ABC1")
         // Wrapped in something longer, and in lower case.
-        XCTAssertEqual(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "https://x.example/?c=p12345mzr1&v=2"), "P12345MZR1")
+        XCTAssertEqual(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "https://x.example/?c=p12345abc1&v=2"), "P12345ABC1")
         XCTAssertNil(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "(01)06972831641414(21)2FNN4KKV1DG74N"))
-        XCTAssertNil(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "MZR1"))
+        XCTAssertNil(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "ABC1"))
     }
 
     func testAScannedCodeMatchesOnlyItsOwnName() {
-        XCTAssertTrue(SibionicsSensorGeneration.eco2(advertisedName: "P12345MZR1", matchesCode: "P12345MZR1"))
-        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P99999MZR1", matchesCode: "P12345MZR1"))
-        XCTAssertTrue(SibionicsSensorGeneration.eco2(advertisedName: "P99999MZR1", matchesCode: "MZR1"))
-        XCTAssertTrue(SibionicsSensorGeneration.isValidEco2Code("P12345MZR1"))
-        XCTAssertTrue(SibionicsSensorGeneration.isValidEco2Code("MZR1"))
+        XCTAssertTrue(SibionicsSensorGeneration.eco2(advertisedName: "P12345ABC1", matchesCode: "P12345ABC1"))
+        XCTAssertFalse(SibionicsSensorGeneration.eco2(advertisedName: "P99999ABC1", matchesCode: "P12345ABC1"))
+        XCTAssertTrue(SibionicsSensorGeneration.eco2(advertisedName: "P99999ABC1", matchesCode: "ABC1"))
+        XCTAssertTrue(SibionicsSensorGeneration.isValidEco2Code("P12345ABC1"))
+        XCTAssertTrue(SibionicsSensorGeneration.isValidEco2Code("ABC1"))
         XCTAssertFalse(SibionicsSensorGeneration.isValidEco2Code("P12345"))
     }
 
