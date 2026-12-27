@@ -34,9 +34,13 @@ is left is evidence, not code, except where marked.
 started from Trio):
 
 1. **Hardware paths still to see in Trio:**
-   * **End Sensor on a running session.** The first Pair New Sensor (15 Dec
-     13:35) found no session, so it skipped the `0x10`. Ending a live session
-     from Trio has only been done with `ecoprobe --stop`.
+   * **End Sensor without a relaunch.** Ending a running session from Trio is
+     seen (2026-12-27, a failed sensor): `0x10` was acknowledged, the link
+     dropped within a second, and on the next connect the transmitter answered
+     that no session runs (`F0 02` `ff`). That took a relaunch: a disconnect the
+     engine asks for never reaches `handleLinkLost`, so End Sensor waited its
+     full 20 s and the kit did not reconnect. It now asks CoreBluetooth whether
+     the link is down, then reconnects. Still to see on hardware.
    * **The low-battery warning, the rest of it.** The alert was issued at the
      cut on 20 Dec (below, *Low battery, how the user knows*). Still to see: the
      warning on screen, a relaunch while low, the false-100 fix, and the battery
@@ -76,15 +80,16 @@ started from Trio):
   implausible by the engine and never forwarded. Two limits: the engine
   publishes nothing during warm-up, so a sensor missing from the start is
   flagged about five minutes after the warm-up ends; and the failure stays
-  until Pair New Sensor, also when the transmitter is snapped back on. Seen on
+  until End Sensor, also when the transmitter is snapped back on. Seen on
   hardware on 2026-12-27, with a transmitter that had come off mid-wear: the
   fifth record in a row (one from history, four live) marked the sensor as
   failed and issued the alert, about four minutes after Trio was opened. The
   failure was still shown after a relaunch.
 
 **Done on 2026-12-15:** End Sensor (`0x10`) and Pair New Sensor (`0x07`) in
-the Sensor section, with Pair New Sensor in bold once a sensor has ended,
-expired or failed (as G7SensorKit PR #141). Also: the transmitter's session
+the Sensor section. Since 2026-12-27 only one shows at a time: End Sensor while
+the transmitter has a session, also for an expired or failed sensor, and Pair
+New Sensor, in bold, once it has none. Also: the transmitter's session
 state on every connect, the empty-sensor plausibility check, and the Transmitter
 section (Model, ID, Firmware, Battery, Replace Transmitter).
 
@@ -234,8 +239,9 @@ characters typed.
   `0x07` answers `01 00` when it starts a session and `00 04` while one runs.
   The transmitter, not the pack, owns the session: it does not end at 14 days,
   start on a new pack, or reset on a battery pull. Trio does both since
-  2026-12-15: **End Sensor** sends `0x10`, and **Pair New Sensor** sends `0x10`
-  if a session runs, then `0x07 <now>`. The kit's new-session check still takes
+  2026-12-15: **End Sensor** sends `0x10`, and **Pair New Sensor** sends
+  `0x07 <now>`, and only when no session runs (since 2026-12-27; before that it
+  sent `0x10` first if one ran). The kit's new-session check still takes
   over a session the official app started.
   The cloud `sensor/bind/v2` only marks the pack used.
 * **A brand-new transmitter** is started by the same `0x07 <now>`, which Trio

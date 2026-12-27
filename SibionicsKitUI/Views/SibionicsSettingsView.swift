@@ -188,10 +188,8 @@ struct SibionicsSettingsView: View {
             }
 
         case .failed:
-            HStack {
-                Text("The sensor reported a problem.").foregroundColor(guidanceColors.critical)
-                Spacer()
-            }
+            // The status row below says it, with the cause.
+            EmptyView()
         }
     }
 
@@ -238,13 +236,16 @@ struct SibionicsSettingsView: View {
         case .active:
             return "Your sensor is functioning normally."
         case .expired:
-            return "Your sensor has expired. Start a new one as soon as possible."
+            return "Your sensor has expired. End it, then pair a new one."
         case .signalLost:
             return model.isReconnecting
                 ? "Reconnecting…"
                 : "No readings recently. Keep the sensor in range."
         case .failed:
-            return "The sensor reported a problem and needs replacing."
+            return switch model.managerState.sensorFault {
+            case .signalImplausible: "The readings are not plausible. The sensor may have come off. End it, then pair a new one."
+            case .sensorReported, nil: "The sensor reported a problem and needs replacing."
+            }
         }
     }
 
@@ -305,11 +306,12 @@ struct SibionicsSettingsView: View {
         }
     }
 
-    /// GS1 Eco: the session lives in the transmitter (research §13). While one
-    /// runs, "End Sensor" ends it for good; once it has ended or expired,
-    /// "Pair New Sensor" starts the next, bold as in G7SensorKit.
+    /// GS1 Eco: the session lives in the transmitter (research §13), and exactly
+    /// one action applies. While a session runs, also for an expired or failed
+    /// sensor, "End Sensor" ends it for good. Only once it has ended does "Pair
+    /// New Sensor" start the next, bold as in G7SensorKit.
     @ViewBuilder private var eco2SessionRows: some View {
-        if model.needsNewSensor {
+        if model.noSession {
             Button {
                 pendingAction = .pairNewSensor
             } label: {
@@ -598,7 +600,7 @@ struct SibionicsSettingsView: View {
                 )
             case .pairNewSensor:
                 return String(
-                    localized: "Use a new, unused sensor: the transmitter starts a fresh 14 days on whatever is attached, and cannot tell whether a sensor is attached at all. First: 1. put a new battery in the transmitter, 2. apply the new sensor, 3. snap the transmitter onto it (you should hear a click). A session still running is ended first; the new one starts with a 60-minute warm-up."
+                    localized: "Use a new, unused sensor: the transmitter starts a fresh 14 days on whatever is attached, and cannot tell whether a sensor is attached at all. First: 1. put a new battery in the transmitter, 2. apply the new sensor, 3. snap the transmitter onto it (you should hear a click). The new session starts with a 60-minute warm-up."
                 )
             case .deleteCGM:
                 return String(

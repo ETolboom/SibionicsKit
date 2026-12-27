@@ -140,8 +140,10 @@ protocol is its own (`cgm-sibionics` crate `eco2`, open questions in its
 **Pairing** follows G7SensorKit: scan the QR code on the transmitter (or its box),
 which carries the full code and is matched exactly, or type its last four
 characters, as the official app asks. A search screen then waits for that
-transmitter and pairs with it. **Pair New Sensor** then starts each new sensor: it
-ends the transmitter's old session if one runs and starts a new one (`0x07`).
+transmitter and pairs with it. **Pair New Sensor** then starts each new sensor
+(`0x07`). It is offered only when the transmitter has no session: while one runs,
+also for a failed or expired sensor, the button is **End Sensor** (`0x10`), and
+ending comes first.
 Attach the new sensor first: the transmitter cannot tell whether one is there. A
 brand-new transmitter needs nothing extra: that same command starts it, as the
 official app does.

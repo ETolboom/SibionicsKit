@@ -111,7 +111,6 @@ extension SibionicsCGMManager {
     }
 
     @MainActor func handleLinkLost() {
-        linkDrops += 1
         engineConnected = false
         connectedAt = nil
         flushPendingBackfill()

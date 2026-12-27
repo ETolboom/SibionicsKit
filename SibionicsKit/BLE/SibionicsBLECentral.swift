@@ -88,6 +88,15 @@ public final class SibionicsBLECentral: NSObject, @unchecked Sendable {
 
     // MARK: - Public API
 
+    /// Whether iOS holds no link to this sensor, from CoreBluetooth itself. A
+    /// disconnect the Rust engine asks for is not reported as a link loss.
+    public func isDisconnected(peripheralID: UUID) -> Bool {
+        queue.sync {
+            guard let known = manager.retrievePeripherals(withIdentifiers: [peripheralID]).first else { return true }
+            return known.state == .disconnected
+        }
+    }
+
     /// Connects to a sensor already known to iOS. This is the reconnect path:
     /// no scan, no advertisement, works even when the sensor only advertises
     /// intermittently.

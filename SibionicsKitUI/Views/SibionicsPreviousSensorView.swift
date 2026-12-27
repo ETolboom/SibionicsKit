@@ -34,7 +34,7 @@ struct SibionicsPreviousSensorView: View {
                             .font(.title3)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Sensor Failed").font(.headline)
-                            Text("The sensor reported a problem and was replaced.")
+                            Text("This sensor failed and was replaced.")
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                         }

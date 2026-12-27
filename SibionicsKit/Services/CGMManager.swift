@@ -91,9 +91,6 @@ public final class SibionicsCGMManager: CGMManager, @unchecked Sendable {
     /// loop stays out: its `Status` would log in with the old session and hide
     /// a refusal of the new id.
     var credentialPairings = 0
-    /// Counts link losses, so a session change can wait for the drop that
-    /// makes a `0x10` take effect.
-    var linkDrops = 0
     /// GS1 Eco history records older than `historyHorizon` dropped since launch.
     var olderHistorySkipped = 0
     /// For the signal-loss grace after launch (`SibionicsAlertEvaluator.launchGrace`).

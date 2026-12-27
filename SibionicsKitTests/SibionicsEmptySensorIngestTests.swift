@@ -109,6 +109,42 @@ final class SibionicsEmptySensorIngestTests: XCTestCase {
         XCTAssertNil(manager.state.sensorFault, "the old session's records do not count")
     }
 
+    /// A failed sensor's session still runs in the transmitter: Pair New
+    /// Sensor does not end it, and nothing changes until End Sensor has.
+    func testAFailedSensorCannotBeReplacedBeforeItIsEnded() async {
+        let manager = makeManager()
+        var state = manager.state
+        state.sensors.update { $0.peripheralID = UUID() }
+        manager.setState(state)
+        send(1430 ... 1434, empty, to: manager)
+        XCTAssertFalse(manager.state.noSession)
+        let before = manager.state
+        do {
+            try await manager.startNewSensor()
+            XCTFail("a session is still running")
+        } catch {
+            XCTAssertTrue(String(describing: error).contains("End it first"), "\(error)")
+        }
+        XCTAssertEqual(manager.state, before)
+    }
+
+    /// End Sensor stops waiting as soon as the link is down, and the kit then
+    /// no longer counts it as up, so the reconnect can check the transmitter.
+    func testEndingASessionNotesTheLinkAsDown() async throws {
+        let manager = makeManager()
+        manager.engineConnected = true
+        manager.connectedAt = Date()
+        var asked = 0
+        let began = Date()
+        try await manager.waitForSessionEnd(settle: 0) {
+            asked += 1
+            return asked > 2
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(began), 5)
+        XCTAssertFalse(manager.hasLiveLink)
+        XCTAssertNil(manager.connectedAt)
+    }
+
     func testForgettingTheTransmitterFilesTheSensorAsFailed() {
         let manager = makeManager()
         send(1430 ... 1434, empty, to: manager)
