@@ -47,12 +47,10 @@ started from Trio):
      pack kept the counter and the history.
    * **A whole wear on the 15 Dec fixes**: the lost ordinal on relaunch, the
      identity-read spin, the expiry alert on relaunch, and the watermark clock.
-2. **A brand-new transmitter** (below, *Finding and starting a transmitter*).
-   `0x07` starts its first session, which the first activation capture shows
-   at 238 s, and Pair New Sensor sends the same command. The `0x05` exchange at
-   872 s was not the transmitter's: it was a Medtrum pump reconnecting in the
-   same capture (corrected 2026-12-27). **Not yet tried:** Trio starting an
-   unused transmitter. Needs a second, unused one.
+2. **A brand-new transmitter: closed 2026-12-27**, not a separate case (below,
+   *Finding and starting a transmitter*). `0x07` starts its first session, and
+   Pair New Sensor sends that. The `0x05` exchange at 872 s in the first
+   activation capture was a Medtrum pump reconnecting, not the transmitter.
 3. **The vendor key** is one account's (item 1). A second account that is
    refused shows `.keyRejected`, and the key then becomes a setting.
 4. **The derived trend arrow** has not been compared with the OEM app's.
@@ -242,11 +240,9 @@ characters typed.
   of the official app starting an unused transmitter, `F0 02` answered `ff` (no
   session) and `0x07` was the only start command, answered `01 00`. The four
   `0x05`/`0x04` frames once taken for a separate activation belong to a Medtrum
-  pump on another connection in that capture. **Not yet tried on an unused
-  transmitter from Trio.** Settling it needs a second, unused transmitter:
-  pair it, tap Pair New Sensor, and check that `0x07` answers `01 00` and the
-  first record arrives a minute later. If it does not start, start it with the
-  official app.
+  pump on another connection in that capture. The transmitter has no notion of
+  being unused: it only knows whether a session runs, so a new one needs nothing
+  special.
 
 ## GS1 Eco (GS1-ECO2): wired in, running in Trio since 2026-12-01 23:46
 

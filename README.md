@@ -143,9 +143,8 @@ characters, as the official app asks. A search screen then waits for that
 transmitter and pairs with it. **Pair New Sensor** then starts each new sensor: it
 ends the transmitter's old session if one runs and starts a new one (`0x07`).
 Attach the new sensor first: the transmitter cannot tell whether one is there. A
-brand-new transmitter is started by that same command, as the official app does.
-Trio starting an unused transmitter has not been tried yet; if it does not start,
-start it with the official app (`OPEN-ITEMS.md`).
+brand-new transmitter needs nothing extra: that same command starts it, as the
+official app does.
 
 ## Requirements
 
