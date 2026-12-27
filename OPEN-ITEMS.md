@@ -76,8 +76,11 @@ started from Trio):
   implausible by the engine and never forwarded. Two limits: the engine
   publishes nothing during warm-up, so a sensor missing from the start is
   flagged about five minutes after the warm-up ends; and the failure stays
-  until Pair New Sensor, also when the transmitter is snapped back on. Not yet
-  seen on hardware.
+  until Pair New Sensor, also when the transmitter is snapped back on. Seen on
+  hardware on 2026-12-27, with a transmitter that had come off mid-wear: the
+  fifth record in a row (one from history, four live) marked the sensor as
+  failed and issued the alert, about four minutes after Trio was opened. The
+  failure was still shown after a relaunch.
 
 **Done on 2026-12-15:** End Sensor (`0x10`) and Pair New Sensor (`0x07`) in
 the Sensor section, with Pair New Sensor in bold once a sensor has ended,
