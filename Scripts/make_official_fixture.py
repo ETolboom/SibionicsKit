@@ -23,7 +23,7 @@ display-glucose field, which is why it is an integer.
 Usage:
 
     python3 Scripts/make_official_fixture.py \
-        ~/Downloads/SibionicsGS3_AAC26910943L.xlsx \
+        "$HOME/Downloads/SibionicsGS3_<serial>.xlsx" \
         SibionicsKitTests/Fixtures/official_glucose.bin \
         --activated-at 2026-11-15T01:08:11Z
 """

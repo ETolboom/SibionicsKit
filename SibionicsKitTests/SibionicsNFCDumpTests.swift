@@ -4,13 +4,14 @@ import XCTest
 /// The dump is a diagnostic, so the thing worth testing is that it reports the
 /// truth about a payload even when the field parsing is wrong.
 final class SibionicsNFCDumpTests: XCTestCase {
-    /// Exactly what a real GS3 applicator reports (see `GS3 Activation.pklg`):
-    /// app prefix, product serial, a one-digit code, a lot number. No MAC.
-    private let recordString = "GJ,04ES126090500NA,6,10943L"
+    /// The shape a real GS3 applicator reports (see `GS3 Activation.pklg`), with
+    /// made-up values: app prefix, product serial, a one-digit code, a lot number.
+    /// No MAC.
+    private let recordString = "GJ,04ES000000001NA,6,00000L"
 
     /// An older/other tag variant, kept so a tag that *does* carry a MAC still
     /// parses.
-    private let legacyRecordString = "GJ,GS3*-BEABMA,GNL,AAC25B18AAFZ,E2AFF9F01F19,PG291,HT"
+    private let legacyRecordString = "GJ,GS3*-TESTMA,GNL,AAA00000000Z,02005E0053CD,PG291,HT"
 
     private func textPayload(_ text: String) -> SibionicsNFCDump.Payload {
         // NDEF text record: status byte (UTF-8, no language) + "en" + text.
@@ -57,11 +58,11 @@ final class SibionicsNFCDumpTests: XCTestCase {
 
     // MARK: - Parsing
 
-    /// The real tag: serial only, and the serial is what `F0 0E` reports.
+    /// The current tag: serial only, and the serial is what `F0 0E` reports.
     func testParsesTheRealApplicatorTag() {
         let dump = SibionicsNFCDump(
             tagType: "MIFARE unknown family (ISO14443)",
-            identifier: Data([0x1D, 0x37, 0x0A, 0x5A, 0x20, 0x10, 0x80]),
+            identifier: Data([0x04, 0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6]),
             ndefStatus: "read/write",
             capacity: 137,
             payloads: [textPayload(recordString)]
@@ -69,8 +70,8 @@ final class SibionicsNFCDumpTests: XCTestCase {
         XCTAssertEqual(dump.records.count, 1)
         let record = dump.bestRecord
         XCTAssertEqual(record?.appPrefix, "GJ")
-        XCTAssertEqual(record?.serial, "04ES126090500NA")
-        XCTAssertEqual(dump.parsedSerial, "04ES126090500NA")
+        XCTAssertEqual(record?.serial, "04ES000000001NA")
+        XCTAssertEqual(dump.parsedSerial, "04ES000000001NA")
         XCTAssertNil(record?.mac, "a GS3 tag carries no MAC")
         XCTAssertNil(record?.model)
         XCTAssertNil(record?.regionCode)
@@ -83,11 +84,11 @@ final class SibionicsNFCDumpTests: XCTestCase {
             tagType: "ISO15693", ndefStatus: "read/write",
             payloads: [textPayload(legacyRecordString)]
         )
-        XCTAssertEqual(dump.bestRecord?.mac, "E2:AF:F9:F0:1F:19")
-        XCTAssertEqual(dump.bestRecord?.model, "GS3*-BEABMA")
+        XCTAssertEqual(dump.bestRecord?.mac, "02:00:5E:00:53:CD")
+        XCTAssertEqual(dump.bestRecord?.model, "GS3*-TESTMA")
         XCTAssertEqual(dump.bestRecord?.regionCode, "GNL")
-        XCTAssertEqual(dump.bestRecord?.bleNameSuffix, "BEABMA")
-        XCTAssertEqual(dump.bestRecord?.serial, "AAC25B18AAFZ", "the long alphanumeric field")
+        XCTAssertEqual(dump.bestRecord?.bleNameSuffix, "TESTMA")
+        XCTAssertEqual(dump.bestRecord?.serial, "AAA00000000Z", "the long alphanumeric field")
     }
 
     func testParsesARecordOutOfAURIPayload() {
@@ -95,7 +96,7 @@ final class SibionicsNFCDumpTests: XCTestCase {
             tagType: "ISO15693", ndefStatus: "read/write",
             payloads: [uriPayload("example.com/p?" + recordString)]
         )
-        XCTAssertEqual(dump.parsedSerial, "04ES126090500NA")
+        XCTAssertEqual(dump.parsedSerial, "04ES000000001NA")
     }
 
     func testUnparseablePayloadIsStillDumped() {
@@ -137,7 +138,7 @@ final class SibionicsNFCDumpTests: XCTestCase {
         XCTAssertTrue(text.contains("capacity 137"), text)
         XCTAssertTrue(text.contains("well-known/T"), text)
         XCTAssertTrue(text.contains(recordString), text)
-        XCTAssertTrue(text.contains("serial: 04ES126090500NA"), text)
+        XCTAssertTrue(text.contains("serial: 04ES000000001NA"), text)
         XCTAssertTrue(text.contains("(none — a GS3 tag carries no MAC)"), text)
         // The raw payload must be present so a wrong parse can be spotted.
         XCTAssertTrue(text.contains("raw:"), text)

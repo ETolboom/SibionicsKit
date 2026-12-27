@@ -7,24 +7,24 @@ import XCTest
 final class SibionicsRustBindingsTests: XCTestCase {
     // MARK: - NFC (was SibionicsNFCTests)
 
-    private let older = "GJ,GS3*-BEABMA,GNL,AAC25B18AAFZ,E2AFF9F01F19,PG291,HT"
+    private let older = "GJ,GS3*-TESTMA,GNL,AAA00000000Z,02005E0053CD,PG291,HT"
 
     func testParsesTheDocumentedRecord() throws {
         let record = try XCTUnwrap(SibionicsNFCRecord(raw: older))
         XCTAssertEqual(record.fields.count, 7)
-        XCTAssertEqual(record.model, "GS3*-BEABMA")
+        XCTAssertEqual(record.model, "GS3*-TESTMA")
         XCTAssertEqual(record.regionCode, "GNL")
-        XCTAssertEqual(record.mac, "E2:AF:F9:F0:1F:19")
-        XCTAssertEqual(record.serial, "AAC25B18AAFZ")
-        XCTAssertEqual(record.bleNameSuffix, "BEABMA")
+        XCTAssertEqual(record.mac, "02:00:5E:00:53:CD")
+        XCTAssertEqual(record.serial, "AAA00000000Z")
+        XCTAssertEqual(record.bleNameSuffix, "TESTMA")
         XCTAssertEqual(record.appPrefix, "GJ")
     }
 
     func testParsesACurrentTag() throws {
-        let record = try XCTUnwrap(SibionicsNFCRecord(raw: "GJ,04ES126090500NA,6,10943L\n"))
-        XCTAssertEqual(record.serial, "04ES126090500NA")
+        let record = try XCTUnwrap(SibionicsNFCRecord(raw: "GJ,04ES000000001NA,6,00000L\n"))
+        XCTAssertEqual(record.serial, "04ES000000001NA")
         XCTAssertNil(record.mac, "a GS3 tag carries no MAC")
-        XCTAssertEqual(record.raw, "GJ,04ES126090500NA,6,10943L")
+        XCTAssertEqual(record.raw, "GJ,04ES000000001NA,6,00000L")
     }
 
     func testChinaRegionAndNonRecords() throws {
@@ -39,7 +39,7 @@ final class SibionicsRustBindingsTests: XCTestCase {
     // MARK: - Account id (was SibionicsAccountIDTests)
 
     func testAccountIDsAreValidatedByTheDriver() {
-        XCTAssertNoThrow(try SibionicsAccount.validate("2121771491330663241"))
+        XCTAssertNoThrow(try SibionicsAccount.validate("1234567890123456789"))
         XCTAssertNoThrow(try SibionicsAccount.validate("abc-123"), "non-numeric ids take the hash path")
         XCTAssertThrowsError(try SibionicsAccount.validate("   "))
         XCTAssertThrowsError(try SibionicsAccount.validate("18446744073709551616"), "does not fit a UInt64")

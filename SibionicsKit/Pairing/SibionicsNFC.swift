@@ -1,7 +1,7 @@
 import Foundation
 
 /// The comma-separated record on a Sibionics applicator tag, e.g.
-/// `GJ,04ES126090500NA,6,10943L`. Parsed by the Rust driver
+/// `GJ,04ES000000001NA,6,00000L`. Parsed by the Rust driver
 /// (`cgm_sibionics::protocol::NfcRecord`); this is its Swift face.
 ///
 /// The serial is the useful part: it is what the sensor reports from `F0 0E`,

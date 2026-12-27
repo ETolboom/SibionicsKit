@@ -110,7 +110,7 @@ sensor stops behaving:
 
 | Characteristic | Value |
 |---|---|
-| `2A24` model | `GS3*-5EANLA` |
+| `2A24` model | `GS3*-` and the six characters that end its Bluetooth name |
 | `2A28` software revision | `1.1.6I_V3.4.0` — firmware `1.1.6I`, protocol `V3.4.0` |
 | `2A29` manufacturer | `SISENSING-GNL` (global) |
 | `2A25` serial | the MAC, and the source of the cipher's IV |
@@ -268,10 +268,11 @@ checksum.
 
 ## Pairing from the applicator tag
 
-The tag does **not** carry the MAC — a real GS3 tag reads
+The tag does **not** carry the MAC. A real GS3 tag has this shape (the values here
+are made up):
 
 ```
-GJ,04ES126090500NA,6,10943L
+GJ,04ES000000001NA,6,00000L
 ```
 
 which is an app prefix, the **product serial**, a one-digit code and a lot
@@ -296,7 +297,7 @@ Settings → **Diagnostics → Read NFC tag and dump it** (and, during onboardin
 **Scan the sensor's tag**, which fills the MAC in for pairing).
 
 It prints the tag type, UID, NDEF status and every raw payload, then what the
-driver parses out of it:
+driver parses out of it (the identifiers here are made up):
 
 ```
 Sibionics NFC debug dump
@@ -305,13 +306,13 @@ uid:      04a1b2c3d4e5f6
 NDEF:     read/write, capacity 137 B
 payloads: 1
 
-[0] well-known/T "GJ,GS3*-BEABMA,GNL,AAC25B18AAFZ,E2AFF9F01F19,PG291,HT"
+[0] well-known/T "GJ,GS3*-TESTMA,GNL,AAA00000000Z,02005E0053CD,PG291,HT"
     raw: 02 65 6e 47 4a 2c 47 53 33 ...
 
 parsed record:
-  fields: GJ | GS3*-BEABMA | GNL | AAC25B18AAFZ | E2AFF9F01F19 | PG291 | HT
-  mac:    E2:AF:F9:F0:1F:19
-  ble name suffix: BEABMA
+  fields: GJ | GS3*-TESTMA | GNL | AAA00000000Z | 02005E0053CD | PG291 | HT
+  mac:    02:00:5E:00:53:CD
+  ble name suffix: TESTMA
 ```
 
 `Copy` puts the whole thing on the clipboard, which is the point: the field
@@ -480,7 +481,7 @@ actually does. What that settled:
 
 The strongest evidence so far, because it needs no protocol interpretation at
 all: the official app was asked to export its own readings for one sensor
-(`SibionicsGS3_AAC26910943L.xlsx`, sheet *Sensor Glucose*, two columns), and the
+(`SibionicsGS3_<serial>.xlsx`, sheet *Sensor Glucose*, two columns), and the
 driver's log was compared with it reading by reading.
 
 | | |

@@ -99,7 +99,7 @@ struct SibionicsAccountIDEditor: View {
 
     private var inputField: some View {
         HStack(spacing: 8) {
-            TextField("2121771491330663241", text: $text)
+            TextField("1234567890123456789", text: $text)
                 .keyboardType(.numberPad)
                 .focused($isFieldFocused)
                 .font(.system(.title3, design: .monospaced))

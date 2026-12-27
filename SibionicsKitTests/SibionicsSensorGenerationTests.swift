@@ -10,7 +10,7 @@ final class SibionicsSensorGenerationTests: XCTestCase {
     }
 
     func testOtherNamesAreTheGS3Line() {
-        for name in ["GS3*-BEABMA", "p12345ABC6", "P1234ABC6", "P12345abc6", "P12345ABC67", "P12345ABCD", "", nil] {
+        for name in ["GS3*-TESTMA", "p12345ABC6", "P1234ABC6", "P12345abc6", "P12345ABC67", "P12345ABCD", "", nil] {
             XCTAssertFalse(SibionicsSensorGeneration.isEco2(advertisedName: name), "\(name ?? "nil")")
             XCTAssertTrue(SibionicsSensorGeneration.gs3.matches(advertisedName: name))
         }
@@ -43,7 +43,7 @@ final class SibionicsSensorGenerationTests: XCTestCase {
         XCTAssertEqual(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "P12345ABC1"), "P12345ABC1")
         // Wrapped in something longer, and in lower case.
         XCTAssertEqual(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "https://x.example/?c=p12345abc1&v=2"), "P12345ABC1")
-        XCTAssertNil(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "(01)06972831641414(21)2FNN4KKV1DG74N"))
+        XCTAssertNil(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "(01)06972831641414(21)2AAA0AAA0AA00A"))
         XCTAssertNil(SibionicsSensorGeneration.eco2ConnectionCode(inScanned: "ABC1"))
     }
 
