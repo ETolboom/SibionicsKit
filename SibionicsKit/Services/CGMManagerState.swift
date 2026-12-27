@@ -35,6 +35,9 @@ public struct CGMManagerState: RawRepresentable, Equatable {
     public var raisedAlerts: Set<SibionicsAlert> = []
 
     public var sensorFault: SibionicsSensorFault.Kind?
+    /// GS1 Eco: the latest records at 0.1 mmol/L. Kept across launches, so a
+    /// relaunch does not start the count again.
+    public var emptySensorRun = SibionicsEmptySensorRun()
     /// The sensor refused the account id. Kept across restarts so the app does
     /// not quietly log in with an older session; cleared when the id changes
     /// or a pairing succeeds.
@@ -72,6 +75,7 @@ public struct CGMManagerState: RawRepresentable, Equatable {
         recentSamples = []
         forwardedSequences = []
         sensorFault = nil
+        emptySensorRun = SibionicsEmptySensorRun()
     }
 
     /// Notes a reading as handed to Trio.
@@ -110,6 +114,9 @@ public struct CGMManagerState: RawRepresentable, Equatable {
         case "sensorReported": sensorFault = .sensorReported
         default: break
         }
+        if let empty = rawValue["emptySensorRun"] as? [Int] {
+            emptySensorRun = SibionicsEmptySensorRun(sequences: empty.map { UInt16(clamping: $0) })
+        }
         accountRefused = rawValue["accountRefused"] as? Bool ?? false
         noSession = rawValue["noSession"] as? Bool ?? false
         warmup = rawValue["warmup"] as? Double ?? SibionicsDeviceInfo.defaultWarmup
@@ -147,6 +154,9 @@ public struct CGMManagerState: RawRepresentable, Equatable {
         case .signalImplausible: raw["sensorFault"] = "implausible"
         case .sensorReported: raw["sensorFault"] = "sensorReported"
         case nil: break
+        }
+        if !emptySensorRun.sequences.isEmpty {
+            raw["emptySensorRun"] = emptySensorRun.sequences.map { Int($0) }
         }
         if accountRefused { raw["accountRefused"] = true }
         if noSession { raw["noSession"] = true }

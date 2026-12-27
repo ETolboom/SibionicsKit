@@ -124,7 +124,10 @@ extension SibionicsCGMManager {
                 self.cgmManagerDelegate?.cgmManager(self, hasNew: [event])
             }
         }
-        updated.sensors.discardActive(reason: expired ? .sessionEnded : .ended, at: now)
+        updated.sensors.discardActive(
+            reason: state.sensorNeedsReplacement ? .failed : expired ? .sessionEnded : .ended,
+            at: now
+        )
         updated.resetSensorSession()
         updated.noSession = false
         updated.sensors.adopt(

@@ -70,9 +70,14 @@ started from Trio):
   app awake, so the alert fires when the app next runs (13 Dec: a 32-minute
   dropout, announced at the reconnect).
 * **The transmitter cannot tell whether a sensor is attached.** `0x07` starts a
-  session on nothing, and nothing flags it. Readings below 1.0 mmol/L (the
-  empty-sensor floor, 0.1) are marked implausible by the engine and never
-  forwarded. The status then says to check that the transmitter is snapped on.
+  session on nothing. The kit flags it from the readings instead: five live
+  records in a row at 0.1 mmol/L (the empty-sensor floor) mark the sensor as
+  failed, with the "Sensor failed" alert. Readings below 1.0 mmol/L are marked
+  implausible by the engine and never forwarded. Two limits: the engine
+  publishes nothing during warm-up, so a sensor missing from the start is
+  flagged about five minutes after the warm-up ends; and the failure stays
+  until Pair New Sensor, also when the transmitter is snapped back on. Not yet
+  seen on hardware.
 
 **Done on 2026-12-15:** End Sensor (`0x10`) and Pair New Sensor (`0x07`) in
 the Sensor section, with Pair New Sensor in bold once a sensor has ended,

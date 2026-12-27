@@ -142,6 +142,7 @@ extension SibionicsCGMManager {
                 recordForwardingOutcome(forSequence: sequence, wasForwarded: false, skipReason: reason)
             }
             logGlucose(reading, date: date, decision: "not forwarded: \(reason)", derived: derivedTrend)
+            noteEmptySensor(reading, sequence: sequence)
             return
         }
         guard Self.isOnForwardGrid(sequence: sequence) else {
@@ -185,6 +186,25 @@ extension SibionicsCGMManager {
             }
         }
         updateStatusDetail(nil)
+    }
+
+    /// A GS1 Eco whose sensor has come off reads 0.1 mmol/L every minute. Five
+    /// in a row mark the sensor as failed; only a new session clears that.
+    @MainActor func noteEmptySensor(_ reading: FfiReading, sequence: UInt16) {
+        guard state.generation == .eco2, let mgdl = reading.mgdl else { return }
+        var run = state.emptySensorRun
+        let failed = run.note(
+            sequence: sequence,
+            mmolTenths: Self.eco2Tenths(mgdl: mgdl),
+            isHistorical: reading.historical
+        )
+        if run != state.emptySensorRun {
+            var updated = state
+            updated.emptySensorRun = run
+            setState(updated)
+        }
+        guard failed else { return }
+        markSensorFailed(SibionicsSensorFault(kind: .signalImplausible))
     }
 
     @MainActor func flushPendingBackfill() {
@@ -260,6 +280,12 @@ extension SibionicsCGMManager {
         return tenths < 0xFF00 ? tenths : nil
     }
 
+    /// A GS1-ECO2's value is the wire byte in 0.1 mmol/L, and its mg/dL is that
+    /// x 18.0182 rounded, so dividing back recovers it exactly.
+    static func eco2Tenths(mgdl: UInt16) -> UInt16 {
+        UInt16((Double(mgdl) / 18.0182 * 10).rounded())
+    }
+
     /// One greppable line per reading with a value, whatever happens to it:
     /// `glucose time=… seq=… mmol=… mgdl=… trend=… rate=… q=… src=… -> decision`.
     @MainActor func logGlucose(
@@ -268,12 +294,10 @@ extension SibionicsCGMManager {
         decision: String,
         derived: SibionicsTrendEstimator.Estimate? = nil
     ) {
-        // The raw layout is a GS3 record's. A GS1-ECO2's value is the wire
-        // byte in 0.1 mmol/L, and its mg/dL is that x 18.0182 rounded, so
-        // dividing back recovers it exactly.
+        // The raw layout is a GS3 record's.
         let tenths: UInt16? = state.generation == .gs3
             ? Self.mmolTenths(raw: reading.raw)
-            : reading.mgdl.map { UInt16((Double($0) / 18.0182 * 10).rounded()) }
+            : reading.mgdl.map(Self.eco2Tenths(mgdl:))
         let mmol = tenths.map { "\($0 / 10).\($0 % 10)" } ?? "?"
         let mgdl = reading.mgdl.map(String.init) ?? "none"
         // A derived trend is marked, so it is not mistaken for the sensor's.

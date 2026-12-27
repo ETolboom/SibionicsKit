@@ -224,7 +224,7 @@ struct SibionicsSettingsView: View {
         case .active: "Sensor OK"
         case .expired: "Sensor Expired"
         case .signalLost: "Signal Loss"
-        case .failed: "Sensor Problem"
+        case .failed: "Sensor Failed"
         }
     }
 
