@@ -49,8 +49,10 @@ started from Trio):
      identity-read spin, the expiry alert on relaunch, and the watermark clock.
 2. **A brand-new transmitter** (below, *Finding and starting a transmitter*).
    `0x07` starts its first session, which the first activation capture shows
-   at 238 s. The `0x05` exchange that follows at 872 s is still unexplained,
-   and Trio does not send it. Needs a second, unused transmitter.
+   at 238 s, and Pair New Sensor sends the same command. The `0x05` exchange at
+   872 s was not the transmitter's: it was a Medtrum pump reconnecting in the
+   same capture (corrected 2026-12-27). **Not yet tried:** Trio starting an
+   unused transmitter. Needs a second, unused one.
 3. **The vendor key** is one account's (item 1). A second account that is
    refused shows `.keyRejected`, and the key then becomes a setting.
 4. **The derived trend arrow** has not been compared with the OEM app's.
@@ -235,12 +237,16 @@ characters typed.
   if a session runs, then `0x07 <now>`. The kit's new-session check still takes
   over a session the official app started.
   The cloud `sensor/bind/v2` only marks the pack used.
-* **A brand-new transmitter's first activation** is a `0x05` exchange of four
-  frames, seen once (`eco2-to-confirm.md` item 3): one sample, no valid
-  checksum, a 12-byte payload of unknown meaning. Trio does not send it. Whether
-  a transmitter works without it is unknown, so a new transmitter is started
-  with the OEM app first. Settling it needs a second, unused transmitter and a
-  capture of its first activation.
+* **A brand-new transmitter** is started by the same `0x07 <now>`, which Trio
+  sends (**corrected 2026-12-27**, `eco2-to-confirm.md` item 3). In the capture
+  of the official app starting an unused transmitter, `F0 02` answered `ff` (no
+  session) and `0x07` was the only start command, answered `01 00`. The four
+  `0x05`/`0x04` frames once taken for a separate activation belong to a Medtrum
+  pump on another connection in that capture. **Not yet tried on an unused
+  transmitter from Trio.** Settling it needs a second, unused transmitter:
+  pair it, tap Pair New Sensor, and check that `0x07` answers `01 00` and the
+  first record arrives a minute later. If it does not start, start it with the
+  official app.
 
 ## GS1 Eco (GS1-ECO2): wired in, running in Trio since 2026-12-01 23:46
 
